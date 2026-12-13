@@ -1,11 +1,13 @@
 package com.thefactnetwork.blenderaivideo
 
 import android.net.Uri
+import java.io.File
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,6 +23,8 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
                 var script by remember { mutableStateOf("") }
                 var fileName by remember { mutableStateOf("No script selected") }
+                var modelPath by remember { mutableStateOf<String?>(null) }
+                var modelName by remember { mutableStateOf<String?>(null) }
                 var plan by remember { mutableStateOf<ScenePlan?>(null) }
                 var error by remember { mutableStateOf<String?>(null) }
                 var status by remember { mutableStateOf<String?>(null) }
@@ -41,6 +45,29 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                val glbPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+                    if (uri != null) try {
+                        val destination = File(cacheDir, "story_character.glb")
+                        contentResolver.openInputStream(uri)?.use { input ->
+                            destination.outputStream().use { output -> input.copyTo(output) }
+                        } ?: throw IllegalStateException("Could not open the selected GLB.")
+                        require(destination.length() in 12..(100L * 1024L * 1024L)) {
+                            "GLB must be between 12 bytes and 100 MB."
+                        }
+                        val header = destination.inputStream().use { it.readNBytes(4) }
+                        require(header.contentEquals(byteArrayOf(0x67, 0x6C, 0x54, 0x46))) {
+                            "Invalid GLB file. Choose a binary .glb model."
+                        }
+                        modelPath = destination.absolutePath
+                        modelName = uri.lastPathSegment ?: "character.glb"
+                        status = "GLB imported. Filament preview is ready."
+                        error = null
+                    } catch (e: Exception) {
+                        modelPath = null
+                        modelName = null
+                        error = e.message ?: "Could not import GLB."
+                    }
+                }
                 val exportLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.CreateDocument("application/json")
                 ) { uri: Uri? ->
@@ -82,6 +109,22 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp),
                         minLines = 7
                     )
+                    OutlinedButton(
+                        onClick = { glbPicker.launch(arrayOf("model/gltf-binary", "application/octet-stream", "*/*")) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Import 3D Character (.glb)") }
+                    Text(modelName ?: "No character model selected", style = MaterialTheme.typography.bodySmall)
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Live 3D Preview", style = MaterialTheme.typography.titleMedium)
+                            AndroidView(
+                                factory = { context -> FilamentModelSurfaceView(context) },
+                                update = { surface -> modelPath?.let(surface::loadModel) },
+                                modifier = Modifier.fillMaxWidth().height(320.dp)
+                            )
+                            Text("Drag to orbit • Pinch to zoom", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
                     Button(
                         enabled = script.isNotBlank(),
                         onClick = {
@@ -131,12 +174,12 @@ class MainActivity : ComponentActivity() {
                         }
                         Button(
                             onClick = {
-                                status = "Scene plan ready. The offline Filament renderer and MP4 encoder are the next implementation stage; video rendering is not available yet."
+                                status = if (modelPath == null) "Import a rigged GLB character first. Timed scene animation and MP4 encoding are still being connected." else "Your GLB is available in the live Filament preview. Timed scene playback and MP4 encoding are the next implementation stage."
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Generate Video") }
                         Text(
-                            "Generate Scene is fully offline and rule-based. Generate Video is shown as the next-stage action; actual Filament animation and MP4 export still need to be connected.",
+                            "Filament GLB preview is connected. Offline timed scene animation and MP4 export are still pending.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.secondary
                         )
