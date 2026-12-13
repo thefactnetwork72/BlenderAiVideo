@@ -10,19 +10,21 @@ Native Android app for preparing a 30-second vertical 9:16 3D story video entire
 - Generates 1–6 scene cards with a 30-second duration budget.
 - Estimates environment, character category, action, camera and lighting from Hindi/English keywords.
 - Exports the generated scene plan as JSON.
-- No internet permission or AI API is required for scene generation.
+- Import a binary GLB character model from Android's document picker (up to 100 MB).
+- Google Filament ModelViewer preview with touch orbit and pinch zoom.
+- GLB preview runs locally; no network or AI service is used.
 - GitHub Actions assembles a debug APK on pushes and pull requests.
 
 ## Still required for actual video rendering
 
-1. Build and connect the Google Filament renderer and glTF asset loader.
-2. Bundle or import compatible rigged GLB character and environment assets.
-3. Map each offline scene to real assets, animation clips, camera and lighting.
-4. Add offline audio/voice support if desired.
-5. Capture frames and encode/mux a 720p 9:16 MP4 on-device.
-6. Save the finished MP4 through Android's Storage Access Framework.
+1. Connect each generated scene to the selected character and compatible environment assets.
+2. Select and play appropriate glTF animation clips for each scene, with timed camera and lighting changes.
+3. Add offline voice/audio support if desired.
+4. Render the complete 30-second timeline to frames and encode/mux a 720p 9:16 MP4 on-device.
+5. Save the finished MP4 through Android's Storage Access Framework.
+6. Test rendering performance, memory use, thermal limits and export reliability on real Android devices.
 
-**Important:** Generate Scene works offline now. Generate Video is currently a next-stage placeholder; it does not yet render or export an MP4. Rule-based parsing is deterministic and cannot understand every story nuance like a language model.
+**Important:** Offline Generate Scene and interactive GLB preview are implemented. Generate Video is not complete yet: the app does not currently render the full timed scene plan or export an MP4. A compatible rigged GLB with embedded animation clips is recommended for character animation.
 
 ## Build
 
