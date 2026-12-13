@@ -76,7 +76,11 @@ class FilamentModelSurfaceView(context: Context) : SurfaceView(context) {
                 buffer.put(bytes)
                 buffer.flip()
                 post {
-                    val activeViewer = modelViewer ?: return@post
+                    val activeViewer = modelViewer
+                    if (activeViewer == null) {
+                        loadingFile = null
+                        return@post
+                    }
                     try {
                         activeViewer.loadModelGlb(buffer)
                         activeViewer.transformToUnitCube()
