@@ -73,28 +73,36 @@ object FilamentMp4Exporter {
                 setInteger(MediaFormat.KEY_FRAME_RATE, FPS)
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
             }
-            codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
-            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-            encoderSurface = codec.createInputSurface()
-            codec.start()
+            val activeCodec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+            codec = activeCodec
+            activeCodec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            val activeEncoderSurface = activeCodec.createInputSurface()
+            encoderSurface = activeEncoderSurface
+            activeCodec.start()
 
-            descriptor = context.contentResolver.openFileDescriptor(outputUri, "w")
+            val activeDescriptor = context.contentResolver.openFileDescriptor(outputUri, "w")
                 ?: throw IllegalStateException("Cannot open the selected MP4 destination.")
-            muxer = MediaMuxer(descriptor.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            descriptor = activeDescriptor
+            val activeMuxer = MediaMuxer(activeDescriptor.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            muxer = activeMuxer
 
-            engine = Engine.create()
-            renderer = engine.createRenderer()
-            scene = engine.createScene()
-            view = engine.createView()
+            val activeEngine = Engine.create()
+            engine = activeEngine
+            val activeRenderer = activeEngine.createRenderer()
+            renderer = activeRenderer
+            val activeScene = activeEngine.createScene()
+            scene = activeScene
+            val activeView = activeEngine.createView()
+            view = activeView
             cameraEntity = EntityManager.get().create()
-            val camera = engine.createCamera(cameraEntity)
+            val camera = activeEngine.createCamera(cameraEntity)
             camera.setExposure(16.0f, 1.0f / 125.0f, 100.0f)
             camera.setProjection(32.0, WIDTH.toDouble() / HEIGHT, 0.1, 1000.0, Camera.Fov.VERTICAL)
             camera.lookAt(0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0)
-            view.camera = camera
-            view.scene = scene
-            view.viewport = Viewport(0, 0, WIDTH, HEIGHT)
-            view.renderQuality = view.renderQuality.apply { hdrColorBuffer = com.google.android.filament.View.QualityLevel.MEDIUM }
+            activeView.camera = camera
+            activeView.scene = activeScene
+            activeView.viewport = Viewport(0, 0, WIDTH, HEIGHT)
+            activeView.renderQuality = activeView.renderQuality.apply { hdrColorBuffer = com.google.android.filament.View.QualityLevel.MEDIUM }
 
             lightEntity = EntityManager.get().create()
             LightManager.Builder(LightManager.Type.DIRECTIONAL)
@@ -102,25 +110,29 @@ object FilamentMp4Exporter {
                 .intensity(100_000.0f)
                 .direction(0.0f, -1.0f, -0.4f)
                 .castShadows(true)
-                .build(engine, lightEntity)
-            scene.addEntity(lightEntity)
+                .build(activeEngine, lightEntity)
+            activeScene.addEntity(lightEntity)
 
-            materialProvider = UbershaderProvider(engine)
-            assetLoader = AssetLoader(engine, materialProvider, EntityManager.get())
-            resourceLoader = ResourceLoader(engine, true)
+            val activeMaterialProvider = UbershaderProvider(activeEngine)
+            materialProvider = activeMaterialProvider
+            val activeAssetLoader = AssetLoader(activeEngine, activeMaterialProvider, EntityManager.get())
+            assetLoader = activeAssetLoader
+            val activeResourceLoader = ResourceLoader(activeEngine, true)
+            resourceLoader = activeResourceLoader
             val bytes = File(modelPath).readBytes()
             require(bytes.size >= 12 && bytes.copyOfRange(0, 4).contentEquals(byteArrayOf(0x67, 0x6C, 0x54, 0x46))) {
                 "The selected character is not a valid binary GLB."
             }
             val glbBuffer = ByteBuffer.allocateDirect(bytes.size).apply { put(bytes); flip() }
-            asset = assetLoader.createAsset(glbBuffer)
+            val activeAsset = activeAssetLoader.createAsset(glbBuffer)
                 ?: throw IllegalArgumentException("Filament could not load this GLB character.")
-            resourceLoader.loadResources(asset)
-            asset.releaseSourceData()
-            scene.addEntities(asset.entities)
+            asset = activeAsset
+            activeResourceLoader.loadResources(activeAsset)
+            activeAsset.releaseSourceData()
+            activeScene.addEntities(activeAsset.entities)
 
             // Frame each model using its own glTF bounds, without changing its source asset.
-            val bounds = asset.boundingBox
+            val bounds = activeAsset.boundingBox
             val center = bounds.center
             val half = bounds.halfExtent
             val verticalExtent = (half[1] * 2.0f).coerceAtLeast(0.1f)
@@ -131,8 +143,9 @@ object FilamentMp4Exporter {
                 0.0, 1.0, 0.0
             )
 
-            swapChain = engine.createSwapChain(encoderSurface)
-            val animator = asset.instance.animator
+            val activeSwapChain = activeEngine.createSwapChain(activeEncoderSurface)
+            swapChain = activeSwapChain
+            val animator = activeAsset.instance.animator
             val clipCount = animator.animationCount
             val sceneEndFrames = IntArray(plan.scenes.size)
             var cumulativeSeconds = 0
@@ -143,11 +156,11 @@ object FilamentMp4Exporter {
 
             val info = MediaCodec.BufferInfo()
             fun drainEncoder(endOfStream: Boolean) {
-                if (endOfStream) codec!!.signalEndOfInputStream()
+                if (endOfStream) activeCodec.signalEndOfInputStream()
                 val timeoutUs = if (endOfStream) 10_000L else 0L
                 var idleLoops = 0
                 while (!outputEos && idleLoops < if (endOfStream) 1500 else 1) {
-                    val index = codec!!.dequeueOutputBuffer(info, timeoutUs)
+                    val index = activeCodec.dequeueOutputBuffer(info, timeoutUs)
                     when {
                         index == MediaCodec.INFO_TRY_AGAIN_LATER -> {
                             idleLoops++
@@ -155,20 +168,20 @@ object FilamentMp4Exporter {
                         }
                         index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                             check(!muxerStarted) { "Encoder changed its output format twice." }
-                            videoTrack = muxer!!.addTrack(codec!!.outputFormat)
-                            muxer!!.start()
+                            videoTrack = activeMuxer.addTrack(activeCodec.outputFormat)
+                            activeMuxer.start()
                             muxerStarted = true
                         }
                         index >= 0 -> {
-                            val output = codec!!.getOutputBuffer(index)
+                            val output = activeCodec.getOutputBuffer(index)
                             if (output != null && info.size > 0 && muxerStarted &&
                                 (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
                                 output.position(info.offset)
                                 output.limit(info.offset + info.size)
-                                muxer!!.writeSampleData(videoTrack, output, info)
+                                activeMuxer.writeSampleData(videoTrack, output, info)
                             }
                             if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) outputEos = true
-                            codec!!.releaseOutputBuffer(index, false)
+                            activeCodec.releaseOutputBuffer(index, false)
                             idleLoops = 0
                         }
                     }
@@ -191,9 +204,9 @@ object FilamentMp4Exporter {
                     animator.updateBoneMatrices()
                 }
                 val presentationTimeNs = frame * 1_000_000_000L / FPS
-                if (renderer.beginFrame(swapChain, presentationTimeNs)) {
-                    renderer.render(view)
-                    renderer.endFrame()
+                if (activeRenderer.beginFrame(activeSwapChain, presentationTimeNs)) {
+                    activeRenderer.render(activeView)
+                    activeRenderer.endFrame()
                 }
                 drainEncoder(false)
                 if (frame % FPS == 0 || frame == totalFrames - 1) {
