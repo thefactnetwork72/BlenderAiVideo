@@ -18,6 +18,7 @@ class FilamentModelSurfaceView(context: Context) : SurfaceView(context) {
     private var requestedFile: String? = null
     private var loadingFile: String? = null
     private var framePosted = false
+    var onAnimationsChanged: ((List<String>) -> Unit)? = null
 
     private val frameCallback = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
@@ -48,7 +49,7 @@ class FilamentModelSurfaceView(context: Context) : SurfaceView(context) {
     fun loadModel(path: String) {
         if (requestedFile == path || loadingFile == path) return
         requestedFile = path
-        val viewer = modelViewer ?: return
+        if (modelViewer == null) return
         loadingFile = path
         Thread {
             try {
@@ -66,6 +67,13 @@ class FilamentModelSurfaceView(context: Context) : SurfaceView(context) {
                     try {
                         activeViewer.loadModelGlb(buffer)
                         activeViewer.transformToUnitCube()
+                        val animator = activeViewer.animator
+                        val names = animator?.let { current ->
+                            List(current.animationCount) { index ->
+                                current.getAnimationName(index).ifBlank { "Animation ${index + 1}" }
+                            }
+                        }.orEmpty()
+                        onAnimationsChanged?.invoke(names)
                     } catch (error: Exception) {
                         requestedFile = null
                         android.util.Log.e("FilamentPreview", "Could not load GLB", error)
@@ -81,6 +89,15 @@ class FilamentModelSurfaceView(context: Context) : SurfaceView(context) {
                 android.util.Log.e("FilamentPreview", "Could not read GLB file", error)
             }
         }.start()
+    }
+
+    fun selectAnimation(index: Int) {
+        val viewer = modelViewer ?: return
+        val count = viewer.animator?.animationCount ?: 0
+        if (index in 0 until count) {
+            viewer.activeAnimationIndex = index
+            viewer.autoPlayAnimations = true
+        }
     }
 
     override fun onDetachedFromWindow() {
