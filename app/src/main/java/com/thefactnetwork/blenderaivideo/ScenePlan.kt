@@ -1,5 +1,6 @@
 package com.thefactnetwork.blenderaivideo
 
+import org.json.JSONArray
 import org.json.JSONObject
 
 data class ScenePlan(
@@ -9,11 +10,30 @@ data class ScenePlan(
 ) {
     val totalDurationSeconds: Int get() = scenes.sumOf { it.durationSeconds }
 
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("title", title)
+        put("visual_style", visualStyle)
+        put("total_duration_seconds", totalDurationSeconds)
+        put("aspect_ratio", "9:16")
+        put("scenes", JSONArray().apply {
+            scenes.forEach { scene ->
+                put(JSONObject().apply {
+                    put("duration_seconds", scene.durationSeconds)
+                    put("environment", scene.environment)
+                    put("characters", JSONArray(scene.characters))
+                    put("action", scene.action)
+                    put("camera", scene.camera)
+                    put("lighting", scene.lighting)
+                    put("dialogue_or_voiceover", scene.dialogueOrVoiceover)
+                    put("assets_needed", JSONArray(scene.assetsNeeded))
+                })
+            }
+        })
+    }
+
     companion object {
         fun parse(raw: String): ScenePlan {
-            val cleaned = raw.trim()
-                .removePrefix("```json").removePrefix("```")
-                .removeSuffix("```").trim()
+            val cleaned = raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
             val start = cleaned.indexOf('{')
             val end = cleaned.lastIndexOf('}')
             require(start >= 0 && end > start) { "AI response did not contain a JSON object." }
