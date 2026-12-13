@@ -19,11 +19,23 @@ class FilamentModelSurfaceView(context: Context) : SurfaceView(context) {
     private var loadingFile: String? = null
     private var loadedFile: String? = null
     private var framePosted = false
+    private var selectedAnimationIndex = 0
+    private var animationStartTimeNanos = 0L
     var onAnimationsChanged: ((List<String>) -> Unit)? = null
 
     private val frameCallback = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
             val viewer = modelViewer ?: return
+            viewer.animator?.let { animator ->
+                if (animator.animationCount > 0) {
+                    val index = selectedAnimationIndex.coerceIn(0, animator.animationCount - 1)
+                    val duration = animator.getAnimationDuration(index).coerceAtLeast(0.001f)
+                    if (animationStartTimeNanos == 0L) animationStartTimeNanos = frameTimeNanos
+                    val elapsed = ((frameTimeNanos - animationStartTimeNanos).coerceAtLeast(0L) / 1_000_000_000f) % duration
+                    animator.applyAnimation(index, elapsed)
+                    animator.updateBoneMatrices()
+                }
+            }
             viewer.render(frameTimeNanos)
             Choreographer.getInstance().postFrameCallback(this)
         }
@@ -75,6 +87,8 @@ class FilamentModelSurfaceView(context: Context) : SurfaceView(context) {
                                 current.getAnimationName(index).ifBlank { "Animation ${index + 1}" }
                             }
                         }.orEmpty()
+                        selectedAnimationIndex = 0
+                        animationStartTimeNanos = 0L
                         onAnimationsChanged?.invoke(names)
                     } catch (error: Exception) {
                         requestedFile = null
@@ -99,8 +113,8 @@ class FilamentModelSurfaceView(context: Context) : SurfaceView(context) {
         val viewer = modelViewer ?: return
         val count = viewer.animator?.animationCount ?: 0
         if (index in 0 until count) {
-            viewer.activeAnimationIndex = index
-            viewer.autoPlayAnimations = true
+            selectedAnimationIndex = index
+            animationStartTimeNanos = 0L
         }
     }
 
@@ -111,7 +125,7 @@ class FilamentModelSurfaceView(context: Context) : SurfaceView(context) {
         }
         setOnTouchListener(null)
         loadedFile = null
-        modelViewer?.destroy()
+        // ModelViewer 1.56 releases its Filament engine from its own detach listener.
         modelViewer = null
         super.onDetachedFromWindow()
     }
