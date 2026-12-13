@@ -18,6 +18,8 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -37,6 +39,8 @@ class MainActivity : ComponentActivity() {
                 var filamentSurface by remember { mutableStateOf<FilamentModelSurfaceView?>(null) }
                 var timelineJob by remember { mutableStateOf<Job?>(null) }
                 var currentSceneIndex by remember { mutableIntStateOf(-1) }
+                var videoGenerating by remember { mutableStateOf(false) }
+                var videoProgress by remember { mutableIntStateOf(0) }
                 val timelineScope = rememberCoroutineScope()
 
                 val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -91,6 +95,43 @@ class MainActivity : ComponentActivity() {
                         error = null
                     } catch (e: Exception) {
                         error = e.message ?: "Could not export scene plan."
+                    }
+                }
+
+                val videoExportLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.CreateDocument("video/mp4")
+                ) { uri: Uri? ->
+                    if (uri != null) {
+                        val currentPlan = plan
+                        val currentModelPath = modelPath
+                        if (currentPlan == null || currentModelPath == null) {
+                            error = "Generate a scene plan and import a GLB character before exporting."
+                        } else {
+                            timelineJob?.cancel()
+                            videoGenerating = true
+                            videoProgress = 0
+                            error = null
+                            status = "Preparing native 720p video export…"
+                            timelineScope.launch {
+                                try {
+                                    withContext(Dispatchers.IO) {
+                                        FilamentMp4Exporter.export(
+                                            this@MainActivity,
+                                            currentModelPath,
+                                            currentPlan,
+                                            uri
+                                        ) { progress ->
+                                            runOnUiThread { videoProgress = progress }
+                                        }
+                                    }
+                                    status = "MP4 video exported successfully (720p, 9:16, 30 fps, silent)."
+                                } catch (e: Exception) {
+                                    error = e.message ?: "MP4 export failed."
+                                } finally {
+                                    videoGenerating = false
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -266,17 +307,24 @@ class MainActivity : ComponentActivity() {
                             ) { Text("Stop") }
                         }
                         Button(
+                            enabled = modelPath != null && !videoGenerating,
                             onClick = {
-                                status = if (modelPath == null) {
-                                    "Timeline preview is available, but import a rigged GLB to see character animation. MP4 export is not implemented yet."
-                                } else {
-                                    "Timeline preview is available. MP4 rendering and export are the next implementation stage."
-                                }
+                                val safeName = scenePlan.title.replace(Regex("[^A-Za-z0-9_-]+"), "_")
+                                    .trim('_').take(48).ifBlank { "story_video" }
+                                videoExportLauncher.launch("$safeName.mp4")
                             },
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("Generate Video (Coming Next)") }
+                        ) {
+                            Text(if (videoGenerating) "Rendering video… $videoProgress%" else "Export MP4 (720p • 9:16)")
+                        }
+                        if (videoGenerating) {
+                            LinearProgressIndicator(
+                                progress = { videoProgress / 100f },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                         Text(
-                            "Timeline preview switches through the planned scenes and cycles available GLB animation clips. Scene environments, camera choreography, audio, and MP4 export are not rendered yet.",
+                            "Exports a silent 30-second MP4 using the imported GLB, its embedded animation clips, Filament and Android hardware encoding. Scene-specific backgrounds, camera moves and voiceover audio are not included in this first export version.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.secondary
                         )
