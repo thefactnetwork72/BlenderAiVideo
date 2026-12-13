@@ -191,7 +191,12 @@ object FilamentMp4Exporter {
 
             var sceneIndex = 0
             var sceneStartFrame = 0
+            val renderStartTimeNanos = System.nanoTime()
             for (frame in 0 until totalFrames) {
+                val frameTimeNanos = renderStartTimeNanos + frame * 1_000_000_000L / FPS
+                while (System.nanoTime() < frameTimeNanos) {
+                    Thread.sleep(1L)
+                }
                 while (sceneIndex < sceneEndFrames.lastIndex && frame >= sceneEndFrames[sceneIndex]) {
                     sceneStartFrame = sceneEndFrames[sceneIndex]
                     sceneIndex++
@@ -203,11 +208,11 @@ object FilamentMp4Exporter {
                     animator.applyAnimation(clipIndex, elapsed)
                     animator.updateBoneMatrices()
                 }
-                val presentationTimeNs = frame * 1_000_000_000L / FPS
-                if (activeRenderer.beginFrame(activeSwapChain, presentationTimeNs)) {
-                    activeRenderer.render(activeView)
-                    activeRenderer.endFrame()
-                }
+                // Filament expects System.nanoTime() timebase here. If its frame pacer asks
+                // us to skip, explicitly render anyway: this is an offline encoder surface.
+                activeRenderer.beginFrame(activeSwapChain, frameTimeNanos)
+                activeRenderer.render(activeView)
+                activeRenderer.endFrame()
                 drainEncoder(false)
                 if (frame % FPS == 0 || frame == totalFrames - 1) {
                     onProgress(((frame + 1) * 100) / totalFrames)
