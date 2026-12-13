@@ -15,6 +15,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -32,6 +35,9 @@ class MainActivity : ComponentActivity() {
                 var selectedAnimationIndex by remember { mutableIntStateOf(0) }
                 var animationMenuExpanded by remember { mutableStateOf(false) }
                 var filamentSurface by remember { mutableStateOf<FilamentModelSurfaceView?>(null) }
+                var timelineJob by remember { mutableStateOf<Job?>(null) }
+                var currentSceneIndex by remember { mutableIntStateOf(-1) }
+                val timelineScope = rememberCoroutineScope()
 
                 val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
                     if (uri != null) try {
@@ -216,14 +222,61 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
+                        Text("Scene Timeline Preview", style = MaterialTheme.typography.titleMedium)
+                        if (currentSceneIndex >= 0) {
+                            Text(
+                                "Playing scene ${currentSceneIndex + 1}/${scenePlan.scenes.size}: ${scenePlan.scenes[currentSceneIndex].durationSeconds}s",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        } else {
+                            Text("Preview the complete ${scenePlan.totalDurationSeconds}-second scene sequence.")
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                enabled = timelineJob?.isActive != true,
+                                onClick = {
+                                    if (scenePlan.scenes.isEmpty()) return@Button
+                                    timelineJob = timelineScope.launch {
+                                        try {
+                                            for ((index, scene) in scenePlan.scenes.withIndex()) {
+                                                currentSceneIndex = index
+                                                if (animationNames.isNotEmpty()) {
+                                                    filamentSurface?.selectAnimation(index % animationNames.size)
+                                                    selectedAnimationIndex = index % animationNames.size
+                                                }
+                                                delay(scene.durationSeconds * 1000L)
+                                            }
+                                        } finally {
+                                            currentSceneIndex = -1
+                                            timelineJob = null
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Play Timeline") }
+                            OutlinedButton(
+                                enabled = timelineJob?.isActive == true,
+                                onClick = {
+                                    timelineJob?.cancel()
+                                    timelineJob = null
+                                    currentSceneIndex = -1
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Stop") }
+                        }
                         Button(
                             onClick = {
-                                status = if (modelPath == null) "Import a rigged GLB character first. Timed scene animation and MP4 encoding are still being connected." else "Your GLB is available in the live Filament preview. Timed scene playback and MP4 encoding are the next implementation stage."
+                                status = if (modelPath == null) {
+                                    "Timeline preview is available, but import a rigged GLB to see character animation. MP4 export is not implemented yet."
+                                } else {
+                                    "Timeline preview is available. MP4 rendering and export are the next implementation stage."
+                                }
                             },
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("Generate Video") }
+                        ) { Text("Generate Video (Coming Next)") }
                         Text(
-                            "Filament GLB preview is connected. Offline timed scene animation and MP4 export are still pending.",
+                            "Timeline preview switches through the planned scenes and cycles available GLB animation clips. Scene environments, camera choreography, audio, and MP4 export are not rendered yet.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.secondary
                         )
