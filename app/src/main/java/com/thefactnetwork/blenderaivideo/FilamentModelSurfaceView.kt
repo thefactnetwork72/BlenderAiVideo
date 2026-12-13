@@ -89,7 +89,8 @@ class FilamentModelSurfaceView(context: Context) : SurfaceView(context) {
             framePosted = false
         }
         setOnTouchListener(null)
-        modelViewer?.destroy()
+        // ModelViewer registers its own attach-state listener and releases Filament resources
+        // when this SurfaceView detaches. The pinned Filament 1.56 API has no public destroy().
         modelViewer = null
         super.onDetachedFromWindow()
     }
