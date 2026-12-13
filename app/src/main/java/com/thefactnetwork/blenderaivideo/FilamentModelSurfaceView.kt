@@ -16,6 +16,7 @@ import java.nio.ByteBuffer
 class FilamentModelSurfaceView(context: Context) : SurfaceView(context) {
     private var modelViewer: ModelViewer? = null
     private var requestedFile: String? = null
+    private var loadingFile: String? = null
     private var framePosted = false
 
     private val frameCallback = object : Choreographer.FrameCallback {
@@ -45,9 +46,10 @@ class FilamentModelSurfaceView(context: Context) : SurfaceView(context) {
     }
 
     fun loadModel(path: String) {
-        if (requestedFile == path && modelViewer?.asset != null) return
+        if (requestedFile == path || loadingFile == path) return
         requestedFile = path
         val viewer = modelViewer ?: return
+        loadingFile = path
         Thread {
             try {
                 val bytes = File(path).readBytes()
@@ -65,10 +67,17 @@ class FilamentModelSurfaceView(context: Context) : SurfaceView(context) {
                         activeViewer.loadModelGlb(buffer)
                         activeViewer.transformToUnitCube()
                     } catch (error: Exception) {
+                        requestedFile = null
                         android.util.Log.e("FilamentPreview", "Could not load GLB", error)
+                    } finally {
+                        loadingFile = null
                     }
                 }
             } catch (error: Exception) {
+                post {
+                    requestedFile = null
+                    loadingFile = null
+                }
                 android.util.Log.e("FilamentPreview", "Could not read GLB file", error)
             }
         }.start()
