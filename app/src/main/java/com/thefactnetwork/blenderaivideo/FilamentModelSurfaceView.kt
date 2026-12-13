@@ -17,6 +17,7 @@ class FilamentModelSurfaceView(context: Context) : SurfaceView(context) {
     private var modelViewer: ModelViewer? = null
     private var requestedFile: String? = null
     private var loadingFile: String? = null
+    private var loadedFile: String? = null
     private var framePosted = false
     var onAnimationsChanged: ((List<String>) -> Unit)? = null
 
@@ -47,7 +48,7 @@ class FilamentModelSurfaceView(context: Context) : SurfaceView(context) {
     }
 
     fun loadModel(path: String) {
-        if (requestedFile == path || loadingFile == path) return
+        if (loadingFile == path || loadedFile == path) return
         requestedFile = path
         if (modelViewer == null) return
         loadingFile = path
@@ -67,6 +68,7 @@ class FilamentModelSurfaceView(context: Context) : SurfaceView(context) {
                     try {
                         activeViewer.loadModelGlb(buffer)
                         activeViewer.transformToUnitCube()
+                        loadedFile = path
                         val animator = activeViewer.animator
                         val names = animator?.let { current ->
                             List(current.animationCount) { index ->
@@ -76,6 +78,7 @@ class FilamentModelSurfaceView(context: Context) : SurfaceView(context) {
                         onAnimationsChanged?.invoke(names)
                     } catch (error: Exception) {
                         requestedFile = null
+                        loadedFile = null
                         android.util.Log.e("FilamentPreview", "Could not load GLB", error)
                     } finally {
                         loadingFile = null
@@ -84,6 +87,7 @@ class FilamentModelSurfaceView(context: Context) : SurfaceView(context) {
             } catch (error: Exception) {
                 post {
                     requestedFile = null
+                    loadedFile = null
                     loadingFile = null
                 }
                 android.util.Log.e("FilamentPreview", "Could not read GLB file", error)
@@ -106,6 +110,7 @@ class FilamentModelSurfaceView(context: Context) : SurfaceView(context) {
             framePosted = false
         }
         setOnTouchListener(null)
+        loadedFile = null
         // ModelViewer registers its own attach-state listener and releases Filament resources
         // when this SurfaceView detaches. The pinned Filament 1.56 API has no public destroy().
         modelViewer = null
