@@ -28,6 +28,10 @@ class MainActivity : ComponentActivity() {
                 var plan by remember { mutableStateOf<ScenePlan?>(null) }
                 var error by remember { mutableStateOf<String?>(null) }
                 var status by remember { mutableStateOf<String?>(null) }
+                var animationNames by remember { mutableStateOf(emptyList<String>()) }
+                var selectedAnimationIndex by remember { mutableIntStateOf(0) }
+                var animationMenuExpanded by remember { mutableStateOf(false) }
+                var filamentSurface by remember { mutableStateOf<FilamentModelSurfaceView?>(null) }
 
                 val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
                     if (uri != null) try {
@@ -119,10 +123,49 @@ class MainActivity : ComponentActivity() {
                         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("Live 3D Preview", style = MaterialTheme.typography.titleMedium)
                             AndroidView(
-                                factory = { context -> FilamentModelSurfaceView(context) },
-                                update = { surface -> modelPath?.let(surface::loadModel) },
+                                factory = { context ->
+                                    FilamentModelSurfaceView(context).also { surface ->
+                                        filamentSurface = surface
+                                        surface.onAnimationsChanged = { names ->
+                                            animationNames = names
+                                            selectedAnimationIndex = 0
+                                        }
+                                    }
+                                },
+                                update = { surface ->
+                                    filamentSurface = surface
+                                    surface.onAnimationsChanged = { names ->
+                                        animationNames = names
+                                        selectedAnimationIndex = 0
+                                    }
+                                    modelPath?.let(surface::loadModel)
+                                },
                                 modifier = Modifier.fillMaxWidth().height(320.dp)
                             )
+                            if (animationNames.isNotEmpty()) {
+                                Box {
+                                    OutlinedButton(onClick = { animationMenuExpanded = true }) {
+                                        Text("Animation: ${animationNames.getOrElse(selectedAnimationIndex) { animationNames.first() }}")
+                                    }
+                                    DropdownMenu(
+                                        expanded = animationMenuExpanded,
+                                        onDismissRequest = { animationMenuExpanded = false }
+                                    ) {
+                                        animationNames.forEachIndexed { index, name ->
+                                            DropdownMenuItem(
+                                                text = { Text(name) },
+                                                onClick = {
+                                                    selectedAnimationIndex = index
+                                                    filamentSurface?.selectAnimation(index)
+                                                    animationMenuExpanded = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            } else if (modelName != null) {
+                                Text("This GLB has no embedded animation clips.", style = MaterialTheme.typography.bodySmall)
+                            }
                             Text("Drag to orbit • Pinch to zoom", style = MaterialTheme.typography.bodySmall)
                         }
                     }
