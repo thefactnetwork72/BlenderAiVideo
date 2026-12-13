@@ -47,14 +47,15 @@ class MainActivity : ComponentActivity() {
 
                 val glbPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
                     if (uri != null) try {
-                        val destination = File(cacheDir, "story_character.glb")
+                        val destination = File(cacheDir, "story_character_" + System.currentTimeMillis() + ".glb")
                         contentResolver.openInputStream(uri)?.use { input ->
                             destination.outputStream().use { output -> input.copyTo(output) }
                         } ?: throw IllegalStateException("Could not open the selected GLB.")
                         require(destination.length() in 12..(100L * 1024L * 1024L)) {
                             "GLB must be between 12 bytes and 100 MB."
                         }
-                        val header = destination.inputStream().use { it.readNBytes(4) }
+                        val header = ByteArray(4)
+                        destination.inputStream().use { input -> require(input.read(header) == 4) { "GLB header is incomplete." } }
                         require(header.contentEquals(byteArrayOf(0x67, 0x6C, 0x54, 0x46))) {
                             "Invalid GLB file. Choose a binary .glb model."
                         }
