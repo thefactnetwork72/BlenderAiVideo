@@ -97,7 +97,7 @@ def run_render(job_id: str) -> None:
             with log_file.open("w", encoding="utf-8") as log:
                 completed = subprocess.run(
                     command, stdout=log, stderr=subprocess.STDOUT,
-                    timeout=int(os.getenv("RENDER_TIMEOUT_SECONDS", "5400")),
+                    timeout=int(os.getenv("RENDER_TIMEOUT_SECONDS", "21600")),
                     check=False,
                 )
             if completed.returncode != 0:
