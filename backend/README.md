@@ -43,3 +43,10 @@ When `BLENDER_API_KEY` is configured, send it as `X-API-Key` on every API reques
 ## Android
 
 In the app, set the HTTPS Render Server URL and optional API key, generate the scene plan offline, then tap **Render with Online Blender**. Offline Filament preview and on-device MP4 export remain available independently.
+
+
+## Oracle Cloud Always Free (recommended)
+
+For a no-render-fee personal cloud worker, use an Oracle OCI Ampere A1 Always Free Ubuntu ARM64 VM. Follow [ORACLE_FREE_TIER.md](ORACLE_FREE_TIER.md) for the current free quota, VM setup, network rules, automatic HTTPS, Docker deployment and Android connection. The deployment uses Caddy for TLS and a randomly generated API key.
+
+The deployment script does not create an Oracle account, provision cloud resources, or upgrade billing. The account owner must create the VM and confirm the Always Free eligibility in the OCI Console. A1 is CPU-only: 720p/900-frame rendering can take hours and is not guaranteed to finish within a particular time. Never select paid resources to work around free-tier capacity shortages.
