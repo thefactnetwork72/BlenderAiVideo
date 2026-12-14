@@ -46,6 +46,10 @@ class MainActivity : ComponentActivity() {
                 var currentSceneIndex by remember { mutableIntStateOf(-1) }
                 var videoGenerating by remember { mutableStateOf(false) }
                 var videoProgress by remember { mutableIntStateOf(0) }
+                var renderServerUrl by remember { mutableStateOf("") }
+                var renderApiKey by remember { mutableStateOf("") }
+                var onlineGenerating by remember { mutableStateOf(false) }
+                var onlineProgress by remember { mutableIntStateOf(0) }
                 val timelineScope = rememberCoroutineScope()
 
                 val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -166,13 +170,50 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                val onlineVideoExportLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.CreateDocument("video/mp4")
+                ) { uri: Uri? ->
+                    if (uri != null) {
+                        val currentPlan = plan
+                        if (currentPlan == null) {
+                            error = "Generate scenes first."
+                        } else {
+                            onlineGenerating = true
+                            onlineProgress = 0
+                            error = null
+                            status = "Sending scene plan to online Blender server…"
+                            timelineScope.launch {
+                                try {
+                                    CloudBlenderClient.renderToUri(
+                                        renderServerUrl,
+                                        renderApiKey,
+                                        currentPlan,
+                                        contentResolver,
+                                        uri
+                                    ) { progress, message ->
+                                        runOnUiThread {
+                                            onlineProgress = progress
+                                            status = message
+                                        }
+                                    }
+                                    status = "Online Blender MP4 saved (720p, 9:16, 30 fps)."
+                                } catch (e: Exception) {
+                                    error = e.message ?: "Online Blender render failed."
+                                } finally {
+                                    onlineGenerating = false
+                                }
+                            }
+                        }
+                    }
+                }
+
                 Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Text("Story to 3D Video", style = MaterialTheme.typography.headlineMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AssistChip(onClick = {}, label = { Text("100% Offline") })
+                        AssistChip(onClick = {}, label = { Text("Offline Preview") })
                         AssistChip(onClick = {}, label = { Text("9:16 • 30 sec") })
                     }
                     OutlinedButton(onClick = { picker.launch(arrayOf("text/plain", "text/*")) }) {
@@ -447,6 +488,56 @@ class MainActivity : ComponentActivity() {
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.secondary
                         )
+
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(
+                                Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text("Hybrid Online Blender Render", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "Keep scene planning and Filament preview offline, or send the plan to your own Blender render server for full 3D scene generation.",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                OutlinedTextField(
+                                    value = renderServerUrl,
+                                    onValueChange = { renderServerUrl = it.trim(); error = null },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    label = { Text("Render server HTTPS URL") },
+                                    placeholder = { Text("https://your-server.example.com") }
+                                )
+                                OutlinedTextField(
+                                    value = renderApiKey,
+                                    onValueChange = { renderApiKey = it; error = null },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    label = { Text("Server API key (optional)") }
+                                )
+                                Button(
+                                    enabled = !onlineGenerating && scenePlan.scenes.isNotEmpty() && renderServerUrl.isNotBlank(),
+                                    onClick = {
+                                        val safeName = scenePlan.title.replace(Regex("[^A-Za-z0-9_-]+"), "_")
+                                            .trim('_').take(48).ifBlank { "blender_story_video" }
+                                        onlineVideoExportLauncher.launch("${safeName}_online.mp4")
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(if (onlineGenerating) "Blender Rendering… $onlineProgress%" else "Render with Online Blender")
+                                }
+                                if (onlineGenerating) {
+                                    LinearProgressIndicator(
+                                        progress = { onlineProgress / 100f },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                                Text(
+                                    "Requires the backend in the repository's backend/ folder to be deployed on a machine with Blender installed. Public servers must use HTTPS. First release uses procedural stylized assets; external character packs are not downloaded yet.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                            }
+                        }
                     }
                 }
             }
