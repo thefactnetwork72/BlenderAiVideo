@@ -99,8 +99,6 @@ object BuiltInCharacterFactory {
             meshes.put(JSONObject().put("name","Part_$partIndex").put("primitives",JSONArray().put(primitive)))
             nodes.put(JSONObject().put("name","CharacterPart_$partIndex").put("mesh",partIndex).put("translation",JSONArray(pivot.toList())))
         }
-        align4()
-        val binaryBytes = ByteArray(binary.position()).also { binary.position(0); binary.get(it) }
         val materialJson = JSONArray()
         materials.forEachIndexed { i, color ->
             materialJson.put(JSONObject().put("name", listOf("Skin","Outfit","Hair","Lower clothing")[i])
@@ -165,6 +163,8 @@ object BuiltInCharacterFactory {
             Triple(3,0.30f,1.1f)
         ))
 
+        align4()
+        val binaryBytes = ByteArray(binary.position()).also { binary.position(0); binary.get(it) }
         val root = JSONObject()
             .put("asset",JSONObject().put("version","2.0").put("generator","BlenderAiVideo Offline Character Library"))
             .put("scene",0)
