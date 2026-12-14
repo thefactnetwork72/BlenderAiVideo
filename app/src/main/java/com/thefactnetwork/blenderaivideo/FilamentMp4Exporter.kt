@@ -342,7 +342,7 @@ object FilamentMp4Exporter {
         val lighting = scene.lighting.lowercase()
         val night = listOf("night", "dark", "रात", "अंधेरा").any(environment::contains) ||
             listOf("night", "dark", "रात", "अंधेरा").any(lighting::contains)
-        val warm = listOf("sunset", "sunrise", "desert", "warm", "sun", "sunlight", "sunset", "sunrise", "sunset", "sunrise", "sunset", "sunrise", "sunset", "sunrise", "sunset", "sunrise", "सूरज", "धूप", "रेगिस्तान").any(environment::contains) ||
+        val warm = listOf("sunset", "sunrise", "desert", "warm", "sun", "sunlight", "सूरज", "धूप", "रेगिस्तान").any(environment::contains) ||
             listOf("warm", "golden", "sunset", "sunrise", "गर्म", "सुनहरी").any(lighting::contains)
         val forest = listOf("forest", "jungle", "garden", "wood", "पेड़", "जंगल", "वन", "बगीचा").any(environment::contains)
         val water = listOf("sea", "ocean", "river", "lake", "beach", "समुद्र", "नदी", "झील", "समुद्र तट").any(environment::contains)
