@@ -63,7 +63,7 @@ object CloudBlenderClient {
         require(jobId.isNotBlank()) { "Render server did not return a job ID." }
         onProgress(2, "Render job queued on Blender server")
 
-        val deadline = System.currentTimeMillis() + 45L * 60L * 1000L
+        val deadline = System.currentTimeMillis() + 6L * 60L * 60L * 1000L
         var completed = false
         while (System.currentTimeMillis() < deadline) {
             val state = withContext(Dispatchers.IO) {
@@ -99,7 +99,7 @@ object CloudBlenderClient {
                 else -> throw IllegalStateException("Unknown render job state: $status")
             }
         }
-        check(completed) { "Blender render timed out after 45 minutes." }
+        check(completed) { "Blender render timed out after 6 hours." }
 
         onProgress(96, "Downloading rendered MP4 to this device…")
         withContext(Dispatchers.IO) {
