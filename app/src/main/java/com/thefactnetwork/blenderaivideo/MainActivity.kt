@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
                 var script by remember { mutableStateOf("") }
                 var fileName by remember { mutableStateOf("No script selected") }
                 var modelPath by remember { mutableStateOf<String?>(null) }
+                var previewEnabled by remember { mutableStateOf(false) }
                 var modelName by remember { mutableStateOf<String?>(null) }
                 var selectedBuiltInCharacter by remember { mutableIntStateOf(0) }
                 var characterMenuExpanded by remember { mutableStateOf(false) }
@@ -78,6 +79,7 @@ class MainActivity : ComponentActivity() {
                             "Invalid GLB file. Choose a binary .glb model."
                         }
                         modelPath = destination.absolutePath
+                        previewEnabled = false
                         modelName = uri.lastPathSegment ?: "character.glb"
                         status = "GLB imported. Filament preview is ready."
                         error = null
@@ -225,6 +227,7 @@ class MainActivity : ComponentActivity() {
                                         BuiltInCharacterFactory.create(this@MainActivity, selected)
                                     }
                                     modelPath = file.absolutePath
+                                    previewEnabled = false
                                     modelName = "${BuiltInCharacterFactory.presets[selected].name} (Built-in)"
                                     animationNames = emptyList()
                                     selectedAnimationIndex = 0
@@ -257,10 +260,24 @@ class MainActivity : ComponentActivity() {
                                     Modifier.fillMaxWidth().height(220.dp),
                                     contentAlignment = androidx.compose.ui.Alignment.Center
                                 ) {
-                                    Text("Import a .glb character to start the 3D preview.")
+                                    Text("Select a character first. Preview starts separately.")
+                                }
+                            } else if (!previewEnabled) {
+                                Column(
+                                    Modifier.fillMaxWidth().height(220.dp),
+                                    verticalArrangement = Arrangement.Center,
+                                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+                                ) {
+                                    Text("Character is ready. 3D rendering has not started yet.",
+                                        style = MaterialTheme.typography.bodyMedium)
+                                    Spacer(Modifier.height(10.dp))
+                                    Button(onClick = { previewEnabled = true }) {
+                                        Text("Load 3D Preview")
+                                    }
                                 }
                             } else {
-                                AndroidView(
+                                Column {
+                                    AndroidView(
                                     factory = { context ->
                                         FilamentModelSurfaceView(context).also { surface ->
                                             filamentSurface = surface
@@ -283,7 +300,13 @@ class MainActivity : ComponentActivity() {
                                         if (filamentSurface === surface) filamentSurface = null
                                     },
                                     modifier = Modifier.fillMaxWidth().height(320.dp)
-                                )
+                                    )
+                                    TextButton(onClick = {
+                                        previewEnabled = false
+                                        filamentSurface = null
+                                        animationNames = emptyList()
+                                    }) { Text("Unload 3D Preview") }
+                                }
                             }
                             if (animationNames.isNotEmpty()) {
                                 Box {
