@@ -340,12 +340,12 @@ object FilamentMp4Exporter {
     ) {
         val environment = scene.environment.lowercase()
         val lighting = scene.lighting.lowercase()
-        val night = listOf("night", "dark", "रात", "अंधेरा").any(environment::contains) ||
-            listOf("night", "dark", "रात", "अंधेरा").any(lighting::contains)
-        val warm = listOf("sunset", "sunrise", "desert", "warm", "sun", "sunlight", "सूरज", "धूप", "रेगिस्तान").any(environment::contains) ||
-            listOf("warm", "golden", "sunset", "sunrise", "गर्म", "सुनहरी").any(lighting::contains)
-        val forest = listOf("forest", "jungle", "garden", "wood", "पेड़", "जंगल", "वन", "बगीचा").any(environment::contains)
-        val water = listOf("sea", "ocean", "river", "lake", "beach", "समुद्र", "नदी", "झील", "समुद्र तट").any(environment::contains)
+        val night = listOf("night", "dark", "रात", "अंधेरा").any { environment.contains(it) } ||
+            listOf("night", "dark", "रात", "अंधेरा").any { lighting.contains(it) }
+        val warm = listOf("sunset", "sunrise", "desert", "warm", "sun", "sunlight", "सूरज", "धूप", "रेगिस्तान").any { environment.contains(it) } ||
+            listOf("warm", "golden", "sunset", "sunrise", "गर्म", "सुनहरी").any { lighting.contains(it) }
+        val forest = listOf("forest", "jungle", "garden", "wood", "पेड़", "जंगल", "वन", "बगीचा").any { environment.contains(it) }
+        val water = listOf("sea", "ocean", "river", "lake", "beach", "समुद्र", "नदी", "झील", "समुद्र तट").any { environment.contains(it) }
         when {
             night -> skybox.setColor(0.012f, 0.018f, 0.055f, 1.0f)
             forest -> skybox.setColor(0.025f, 0.12f, 0.075f, 1.0f)
@@ -369,9 +369,9 @@ object FilamentMp4Exporter {
         }
 
         val cameraHint = scene.camera.lowercase()
-        val close = listOf("close", "portrait", "face", "क्लोज", "चेहरा").any(cameraHint::contains)
-        val wide = listOf("wide", "establish", "long", "वाइड", "दूर").any(cameraHint::contains)
-        val low = listOf("low", "worm", "नीचे", "लो एंगल").any(cameraHint::contains)
+        val close = listOf("close", "portrait", "face", "क्लोज", "चेहरा").any { cameraHint.contains(it) }
+        val wide = listOf("wide", "establish", "long", "वाइड", "दूर").any { cameraHint.contains(it) }
+        val low = listOf("low", "worm", "नीचे", "लो एंगल").any { cameraHint.contains(it) }
         val baseDistance = if (wide) height * 3.1f else if (close) height * 1.75f else height * 2.35f
         val distance = baseDistance.coerceAtLeast(0.8f)
         val sway = kotlin.math.sin(progress * Math.PI.toFloat() * 2f) * if (wide) 0.12f else 0.055f
