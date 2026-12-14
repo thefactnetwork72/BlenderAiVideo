@@ -204,26 +204,39 @@ class MainActivity : ComponentActivity() {
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("Live 3D Preview", style = MaterialTheme.typography.titleMedium)
-                            AndroidView(
-                                factory = { context ->
-                                    FilamentModelSurfaceView(context).also { surface ->
+                            if (modelPath == null) {
+                                Box(
+                                    Modifier.fillMaxWidth().height(220.dp),
+                                    contentAlignment = androidx.compose.ui.Alignment.Center
+                                ) {
+                                    Text("Import a .glb character to start the 3D preview.")
+                                }
+                            } else {
+                                AndroidView(
+                                    factory = { context ->
+                                        FilamentModelSurfaceView(context).also { surface ->
+                                            filamentSurface = surface
+                                            surface.onAnimationsChanged = { names ->
+                                                animationNames = names
+                                                selectedAnimationIndex = 0
+                                            }
+                                            modelPath?.let(surface::loadModel)
+                                        }
+                                    },
+                                    update = { surface ->
                                         filamentSurface = surface
                                         surface.onAnimationsChanged = { names ->
                                             animationNames = names
                                             selectedAnimationIndex = 0
                                         }
-                                    }
-                                },
-                                update = { surface ->
-                                    filamentSurface = surface
-                                    surface.onAnimationsChanged = { names ->
-                                        animationNames = names
-                                        selectedAnimationIndex = 0
-                                    }
-                                    modelPath?.let(surface::loadModel)
-                                },
-                                modifier = Modifier.fillMaxWidth().height(320.dp)
-                            )
+                                        modelPath?.let(surface::loadModel)
+                                    },
+                                    onRelease = { surface ->
+                                        if (filamentSurface === surface) filamentSurface = null
+                                    },
+                                    modifier = Modifier.fillMaxWidth().height(320.dp)
+                                )
+                            }
                             if (animationNames.isNotEmpty()) {
                                 Box {
                                     OutlinedButton(onClick = { animationMenuExpanded = true }) {
