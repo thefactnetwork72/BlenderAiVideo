@@ -191,7 +191,7 @@ class MainActivity : ComponentActivity() {
                         minLines = 7
                     )
                     Text("Built-in 3D Characters", style = MaterialTheme.typography.titleMedium)
-                    Text("10 characters are included offline. Choose one; no model download or import is needed.",
+                    Text("10 offline characters include Idle, Walk and Talk animation clips. No model download or import is needed.",
                         style = MaterialTheme.typography.bodySmall)
                     Box(Modifier.fillMaxWidth()) {
                         OutlinedButton(
