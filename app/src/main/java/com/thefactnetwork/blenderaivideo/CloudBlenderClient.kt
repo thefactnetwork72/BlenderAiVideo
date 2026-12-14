@@ -24,11 +24,8 @@ object CloudBlenderClient {
         onProgress: (Int, String) -> Unit
     ) {
         val normalized = baseUrl.trim().trimEnd('/')
-        require(normalized.startsWith("https://", ignoreCase = true) ||
-            normalized.startsWith("http://10.0.2.2", ignoreCase = true) ||
-            normalized.startsWith("http://localhost", ignoreCase = true) ||
-            normalized.startsWith("http://127.0.0.1", ignoreCase = true)) {
-            "Use an HTTPS render server URL. HTTP is allowed only for localhost testing."
+        require(normalized.startsWith("https://", ignoreCase = true)) {
+            "Use an HTTPS render server URL. Unencrypted HTTP is not supported."
         }
 
         val job = withContext(Dispatchers.IO) {
