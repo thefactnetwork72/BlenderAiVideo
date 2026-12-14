@@ -30,6 +30,8 @@ class MainActivity : ComponentActivity() {
                 var fileName by remember { mutableStateOf("No script selected") }
                 var modelPath by remember { mutableStateOf<String?>(null) }
                 var modelName by remember { mutableStateOf<String?>(null) }
+                var selectedBuiltInCharacter by remember { mutableIntStateOf(0) }
+                var characterMenuExpanded by remember { mutableStateOf(false) }
                 var voiceoverPath by remember { mutableStateOf<String?>(null) }
                 var voiceoverName by remember { mutableStateOf<String?>(null) }
                 var plan by remember { mutableStateOf<ScenePlan?>(null) }
@@ -127,7 +129,7 @@ class MainActivity : ComponentActivity() {
                         val currentPlan = plan
                         val currentModelPath = modelPath
                         if (currentPlan == null || currentModelPath == null) {
-                            error = "Generate a scene plan and import a GLB character before exporting."
+                            error = "Generate scenes and choose one of the built-in characters before exporting."
                         } else {
                             timelineJob?.cancel()
                             videoGenerating = true
@@ -188,11 +190,57 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp),
                         minLines = 7
                     )
+                    Text("Built-in 3D Characters", style = MaterialTheme.typography.titleMedium)
+                    Text("10 characters are included offline. Choose one; no model download or import is needed.",
+                        style = MaterialTheme.typography.bodySmall)
+                    Box(Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = { characterMenuExpanded = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Character: ${BuiltInCharacterFactory.presets[selectedBuiltInCharacter].name}") }
+                        DropdownMenu(
+                            expanded = characterMenuExpanded,
+                            onDismissRequest = { characterMenuExpanded = false }
+                        ) {
+                            BuiltInCharacterFactory.presets.forEachIndexed { index, preset ->
+                                DropdownMenuItem(
+                                    text = { Text(preset.name) },
+                                    onClick = {
+                                        selectedBuiltInCharacter = index
+                                        characterMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    Button(
+                        onClick = {
+                            timelineJob?.cancel()
+                            status = "Preparing ${BuiltInCharacterFactory.presets[selectedBuiltInCharacter].name} offline…"
+                            error = null
+                            timelineScope.launch {
+                                try {
+                                    val selected = selectedBuiltInCharacter
+                                    val file = withContext(Dispatchers.IO) {
+                                        BuiltInCharacterFactory.create(this@MainActivity, selected)
+                                    }
+                                    modelPath = file.absolutePath
+                                    modelName = "${BuiltInCharacterFactory.presets[selected].name} (Built-in)"
+                                    animationNames = emptyList()
+                                    selectedAnimationIndex = 0
+                                    status = "Built-in character ready. No import or internet required."
+                                } catch (e: Exception) {
+                                    error = e.message ?: "Could not prepare built-in character."
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Use Selected Character") }
                     OutlinedButton(
                         onClick = { glbPicker.launch(arrayOf("model/gltf-binary", "application/octet-stream", "*/*")) },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Import 3D Character (.glb)") }
-                    Text(modelName ?: "No character model selected", style = MaterialTheme.typography.bodySmall)
+                    ) { Text("Or import your own GLB (optional)") }
+                    Text(modelName ?: "No character selected yet", style = MaterialTheme.typography.bodySmall)
                     OutlinedButton(
                         onClick = { voiceoverPicker.launch(arrayOf("audio/mp4", "audio/aac", "audio/x-aac", "audio/*")) },
                         modifier = Modifier.fillMaxWidth()
