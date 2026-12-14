@@ -496,7 +496,7 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 Text("Hybrid Online Blender Render", style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    "Keep scene planning and Filament preview offline, or send the plan to your own Blender render server for full 3D scene generation.",
+                                    "Use an Oracle Cloud Always Free ARM server for remote Blender CPU rendering. Scene planning and Filament preview stay offline on this phone.",
                                     style = MaterialTheme.typography.bodySmall
                                 )
                                 OutlinedTextField(
@@ -504,15 +504,15 @@ class MainActivity : ComponentActivity() {
                                     onValueChange = { renderServerUrl = it.trim(); error = null },
                                     modifier = Modifier.fillMaxWidth(),
                                     singleLine = true,
-                                    label = { Text("Render server HTTPS URL") },
-                                    placeholder = { Text("https://your-server.example.com") }
+                                    label = { Text("Oracle render server HTTPS URL") },
+                                    placeholder = { Text("https://your-domain.example") }
                                 )
                                 OutlinedTextField(
                                     value = renderApiKey,
                                     onValueChange = { renderApiKey = it; error = null },
                                     modifier = Modifier.fillMaxWidth(),
                                     singleLine = true,
-                                    label = { Text("Server API key (optional)") }
+                                    label = { Text("Oracle server API key") }
                                 )
                                 Button(
                                     enabled = !onlineGenerating && scenePlan.scenes.isNotEmpty() && renderServerUrl.isNotBlank(),
@@ -532,7 +532,7 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                                 Text(
-                                    "Requires the backend in the repository's backend/ folder to be deployed on a machine with Blender installed. Public servers must use HTTPS. First release uses procedural stylized assets; external character packs are not downloaded yet.",
+                                    "First create an Oracle Cloud Always Free Ampere A1 VM (2 OCPU / 12 GB RAM), then follow backend/ORACLE_FREE_TIER.md. Add a domain with HTTPS and paste the generated API key here. CPU rendering is slower than GPU; no paid resources are required. Keep the VM within Always Free limits.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.secondary
                                 )
