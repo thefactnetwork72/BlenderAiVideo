@@ -7,11 +7,7 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/**
- * Small offline stylized character library. GLBs are generated locally on first use,
- * so no model download, account, API key or external file import is required.
- * These are intentionally simple static low-poly characters (not rigged).
- */
+/** Offline stylized low-poly character library with embedded Idle, Walk and Talk clips. */
 object BuiltInCharacterFactory {
     data class Preset(
         val name: String,
@@ -34,7 +30,7 @@ object BuiltInCharacterFactory {
         Preset("Zoya", floatArrayOf(0.76f,0.52f,0.37f,1f), floatArrayOf(0.18f,0.28f,0.48f,1f), floatArrayOf(0.035f,0.025f,0.02f,1f), floatArrayOf(0.10f,0.10f,0.14f,1f))
     )
 
-    private data class Part(val center: FloatArray, val size: FloatArray, val material: Int)
+    private data class Part(val center: FloatArray, val size: FloatArray, val material: Int, val pivot: FloatArray? = null)
 
     fun create(context: Context, index: Int): File {
         val preset = presets[index.coerceIn(presets.indices)]
@@ -45,10 +41,10 @@ object BuiltInCharacterFactory {
         val parts = listOf(
             Part(floatArrayOf(0f, 0.62f, 0f), floatArrayOf(0.58f, 0.78f, 0.30f), 1), // torso
             Part(floatArrayOf(0f, 1.25f, 0f), floatArrayOf(0.40f, 0.43f, 0.36f), 0), // head
-            Part(floatArrayOf(-0.39f, 0.62f, 0f), floatArrayOf(0.19f, 0.76f, 0.21f), 0),
-            Part(floatArrayOf(0.39f, 0.62f, 0f), floatArrayOf(0.19f, 0.76f, 0.21f), 0),
-            Part(floatArrayOf(-0.17f, -0.18f, 0f), floatArrayOf(0.23f, 0.82f, 0.25f), 3),
-            Part(floatArrayOf(0.17f, -0.18f, 0f), floatArrayOf(0.23f, 0.82f, 0.25f), 3),
+            Part(floatArrayOf(-0.39f, 0.62f, 0f), floatArrayOf(0.19f, 0.76f, 0.21f), 0, floatArrayOf(-0.39f, 0.98f, 0f)),
+            Part(floatArrayOf(0.39f, 0.62f, 0f), floatArrayOf(0.19f, 0.76f, 0.21f), 0, floatArrayOf(0.39f, 0.98f, 0f)),
+            Part(floatArrayOf(-0.17f, -0.18f, 0f), floatArrayOf(0.23f, 0.82f, 0.25f), 3, floatArrayOf(-0.17f, 0.20f, 0f)),
+            Part(floatArrayOf(0.17f, -0.18f, 0f), floatArrayOf(0.23f, 0.82f, 0.25f), 3, floatArrayOf(0.17f, 0.20f, 0f)),
             Part(floatArrayOf(0f, 1.48f, -0.015f), floatArrayOf(0.43f, 0.16f, 0.39f), 2),
             Part(floatArrayOf(0f, -0.64f, 0.09f), floatArrayOf(0.58f, 0.18f, 0.38f), 3)
         )
@@ -62,7 +58,8 @@ object BuiltInCharacterFactory {
         fun align4() { while (binary.position() % 4 != 0) binary.put(0) }
         parts.forEachIndexed { partIndex, part ->
             val x = part.size[0] / 2f; val y = part.size[1] / 2f; val z = part.size[2] / 2f
-            val cx = part.center[0]; val cy = part.center[1]; val cz = part.center[2]
+            val pivot = part.pivot ?: part.center
+            val cx = part.center[0] - pivot[0]; val cy = part.center[1] - pivot[1]; val cz = part.center[2] - pivot[2]
             val vertices = floatArrayOf(
                 cx-x,cy-y,cz+z, cx+x,cy-y,cz+z, cx+x,cy+y,cz+z, cx-x,cy+y,cz+z,
                 cx+x,cy-y,cz-z, cx-x,cy-y,cz-z, cx-x,cy+y,cz-z, cx+x,cy+y,cz-z,
@@ -100,7 +97,7 @@ object BuiltInCharacterFactory {
                 .put("material",part.material)
                 .put("mode",4)
             meshes.put(JSONObject().put("name","Part_$partIndex").put("primitives",JSONArray().put(primitive)))
-            nodes.put(JSONObject().put("name","CharacterPart_$partIndex").put("mesh",partIndex))
+            nodes.put(JSONObject().put("name","CharacterPart_$partIndex").put("mesh",partIndex).put("translation",JSONArray(pivot.toList())))
         }
         align4()
         val binaryBytes = ByteArray(binary.position()).also { binary.position(0); binary.get(it) }
