@@ -124,34 +124,50 @@ fill.data.color = (0.55, 0.68, 1.0)
 fill.data.size = 4
 look_at(fill, (0, 0, 1))
 
-# Persistent ground and one automatically selected stylized character.
+# Persistent ground and a scene-specific automatically selected character.
 ground = cube("Ground plane", (0, 0, -0.12), (30, 30, 0.2), floor_mat)
-character_text = " ".join(" ".join(s.get("characters", [])) + " " + s.get("dialogue_or_voiceover", "") for s in scenes).lower()
-is_animal = any(word in character_text for word in ("animal", "dog", "cat", "horse", "lion", "कुत्ता", "बिल्ली", "घोड़ा", "शेर"))
-is_child = any(word in character_text for word in ("child", "boy", "girl", "बच्चा", "लड़का", "लड़की"))
-is_female = any(word in character_text for word in ("female", "woman", "girl", "queen", "रानी", "लड़की", "औरत"))
-outfit = material("Auto selected character outfit", (0.18, 0.30, 0.62) if is_female else (0.48, 0.18, 0.12))
-height_scale = 0.78 if is_child else 1.0
 
-actor_parts = []
-if is_animal:
-    body = sphere("Auto character body", (0, 0, 0.65), (0.62, 0.28, 0.32), outfit)
-    head = sphere("Auto character head", (0.42, -0.02, 0.88), (0.28, 0.25, 0.25), skin)
-    actor_parts += [body, head]
-    for i, x in enumerate((-0.35, 0.25)):
-        leg = cylinder("Animal leg", (x, 0, 0.28), 0.075, 0.45, dark)
-        actor_parts.append(leg)
-else:
-    torso = cube("Character torso", (0, 0, 1.15 * height_scale), (0.58, 0.32, 0.78 * height_scale), outfit, 0.10)
-    head = sphere("Character head", (0, 0, 1.82 * height_scale), (0.27, 0.25, 0.31), skin)
-    hair = sphere("Character hair", (0, 0.02, 2.00 * height_scale), (0.28, 0.25, 0.18), dark)
-    actor_parts += [torso, head, hair]
-    for side in (-1, 1):
-        arm = cylinder("Character arm", (side * 0.42, 0, 1.18 * height_scale), 0.085, 0.72 * height_scale, skin, (0, side * 0.12, 0))
-        leg = cylinder("Character leg", (side * 0.16, 0, 0.42 * height_scale), 0.11, 0.78 * height_scale, dark)
-        actor_parts += [arm, leg]
-        hand = sphere("Character hand", (side * 0.43, -0.01, 0.80 * height_scale), (0.10, 0.10, 0.11), skin)
-        actor_parts.append(hand)
+def add_scene_character(item, index, start_frame, end_frame):
+    text = " ".join(item.get("characters", [])) + " " + item.get("dialogue_or_voiceover", "")
+    text = text.lower()
+    animal = any(word in text for word in ("animal", "dog", "cat", "horse", "lion", "कुत्ता", "बिल्ली", "घोड़ा", "शेर"))
+    child = any(word in text for word in ("child", "boy", "girl", "बच्चा", "लड़का", "लड़की"))
+    female = any(word in text for word in ("female", "woman", "girl", "queen", "रानी", "लड़की", "औरत"))
+    palette = [(0.18, 0.30, 0.62), (0.48, 0.18, 0.12), (0.16, 0.42, 0.30), (0.48, 0.34, 0.12)]
+    outfit = material("Scene %d auto outfit" % (index + 1), palette[index % len(palette)])
+    skin_mat = material("Scene %d character skin" % (index + 1), (0.68, 0.43, 0.29))
+    scale = 0.78 if child else 1.0
+    parts = []
+    if animal:
+        parts.append(sphere("Scene %d animal body" % (index + 1), (0, 0, 0.65), (0.62, 0.28, 0.32), outfit))
+        parts.append(sphere("Scene %d animal head" % (index + 1), (0.42, -0.02, 0.88), (0.28, 0.25, 0.25), skin_mat))
+        for side in (-1, 1):
+            parts.append(cylinder("Scene %d animal leg" % (index + 1), (side * 0.30, 0, 0.28), 0.075, 0.45, dark))
+    else:
+        parts.append(cube("Scene %d character torso" % (index + 1), (0, 0, 1.15 * scale), (0.58, 0.32, 0.78 * scale), outfit, 0.10))
+        parts.append(sphere("Scene %d character head" % (index + 1), (0, 0, 1.82 * scale), (0.27, 0.25, 0.31), skin_mat))
+        parts.append(sphere("Scene %d character hair" % (index + 1), (0, 0.02, 2.00 * scale), (0.28, 0.25, 0.18), dark))
+        for side in (-1, 1):
+            parts.append(cylinder("Scene %d character arm" % (index + 1), (side * 0.42, 0, 1.18 * scale), 0.085, 0.72 * scale, skin_mat))
+            parts.append(cylinder("Scene %d character leg" % (index + 1), (side * 0.16, 0, 0.42 * scale), 0.11, 0.78 * scale, dark))
+            parts.append(sphere("Scene %d character hand" % (index + 1), (side * 0.43, -0.01, 0.80 * scale), (0.10, 0.10, 0.11), skin_mat))
+    for obj in parts:
+        visibility(obj, start_frame, end_frame)
+
+    action = item.get("action", "").lower()
+    moving = any(word in action for word in ("run", "walk", "चल", "दौड़", "भाग"))
+    talking = any(word in action for word in ("talk", "speak", "बोला", "बोली", "कहा"))
+    for obj in parts:
+        if "arm" in obj.name.lower():
+            obj.rotation_euler.y = -0.5 if talking else (0.30 if moving else 0.08)
+            obj.keyframe_insert(data_path="rotation_euler", frame=start_frame)
+            obj.rotation_euler.y *= -1
+            obj.keyframe_insert(data_path="rotation_euler", frame=end_frame)
+        elif "leg" in obj.name.lower():
+            obj.rotation_euler.x = 0.35 if moving else 0.0
+            obj.keyframe_insert(data_path="rotation_euler", frame=start_frame)
+            obj.rotation_euler.x *= -1
+            obj.keyframe_insert(data_path="rotation_euler", frame=end_frame)
 
 # Each scene receives its own generated environment and relevant props.
 frame_cursor = 1
@@ -162,6 +178,7 @@ for index, item in enumerate(scenes):
     scene_spans.append((start, end, item))
     env = item.get("environment", "").lower()
     story = (item.get("dialogue_or_voiceover", "") + " " + item.get("action", "")).lower()
+    add_scene_character(item, index, start, end)
     group = []
 
     if any(w in env for w in ("forest", "जंगल", "वन")) or any(w in story for w in ("forest", "tree", "पेड़", "जंगल")):
@@ -228,27 +245,7 @@ for index, item in enumerate(scenes):
     key.data.keyframe_insert(data_path="energy", frame=start)
     frame_cursor = end + 1
 
-# Simple scene-timed body motion: walk/run/talk selection based on each scene.
-for start, end, item in scene_spans:
-    action = item.get("action", "").lower()
-    if is_animal:
-        for obj in actor_parts:
-            obj.location.x = -0.2
-            obj.keyframe_insert(data_path="location", frame=start)
-            obj.location.x = 0.2 if any(w in action for w in ("run", "walk", "चल", "दौड़")) else -0.2
-            obj.keyframe_insert(data_path="location", frame=end)
-    else:
-        for obj in actor_parts:
-            if "arm" in obj.name.lower():
-                obj.rotation_euler.y = -0.5 if any(w in action for w in ("talk", "speak", "बोला", "कहा")) else 0.25
-                obj.keyframe_insert(data_path="rotation_euler", frame=start)
-                obj.rotation_euler.y *= -1
-                obj.keyframe_insert(data_path="rotation_euler", frame=end)
-            if "leg" in obj.name.lower():
-                obj.rotation_euler.x = 0.35 if any(w in action for w in ("run", "walk", "चल", "दौड़")) else 0.0
-                obj.keyframe_insert(data_path="rotation_euler", frame=start)
-                obj.rotation_euler.x *= -1
-                obj.keyframe_insert(data_path="rotation_euler", frame=end)
+# Scene-specific character motion is keyed while each scene's character is visible.
 
 # Smooth interpolation for camera and character keyframes.
 for obj in bpy.data.objects:
