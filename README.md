@@ -27,7 +27,7 @@ Native Android app for preparing 30-second vertical 9:16 3D story videos on-devi
 - Camera movement is a simple deterministic sway/framing variation based on camera keywords, not a cinematic path editor.
 - Lighting uses a small set of keyword-based presets.
 - Voiceover is an imported AAC/M4A file. The app does not synthesize dialogue from scene text, generate music, or mix multiple audio tracks.
-- Built-in characters have simple rigid-part animation clips (Idle, Walk and Talk), not a deforming humanoid skin/skeleton. Custom rigged GLB models can provide more natural full-body animation.
+- Built-in characters have simple rigid-part animation clips (Idle, Walk and Talk), including a basic animated mouth during Talk; they do not use a deforming humanoid skin/skeleton or advanced facial expressions. Custom rigged GLB models can provide more natural full-body and facial animation.
 - One selected character is rendered throughout the video; scene-specific character/object asset switching is not implemented.
 - Offline scene planning is keyword/rule based and does not have cloud-LLM narrative understanding.
 
