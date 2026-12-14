@@ -3,6 +3,7 @@ package com.thefactnetwork.blenderaivideo
 import android.content.Context
 import android.media.MediaCodec
 import android.media.MediaFormat
+import android.media.MediaExtractor
 import android.media.MediaMuxer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
@@ -12,6 +13,7 @@ import com.google.android.filament.Engine
 import com.google.android.filament.EntityManager
 import com.google.android.filament.LightManager
 import com.google.android.filament.Renderer
+import com.google.android.filament.Skybox
 import com.google.android.filament.Viewport
 import com.google.android.filament.Filament
 import com.google.android.filament.gltfio.AssetLoader
@@ -24,8 +26,7 @@ import java.nio.ByteBuffer
 
 /**
  * Offline Filament -> MediaCodec surface -> MP4 pipeline.
- * This first export version renders the imported GLB with its embedded animations.
- * It is intentionally silent; audio/voiceover muxing is a later stage.
+ * Renders the imported GLB, scene-timed animation/camera/lighting and an optional AAC voice track.
  */
 object FilamentMp4Exporter {
     const val WIDTH = 720
@@ -39,6 +40,7 @@ object FilamentMp4Exporter {
         modelPath: String,
         plan: ScenePlan,
         outputUri: Uri,
+        audioPath: String? = null,
         onProgress: (Int) -> Unit
     ) {
         require(File(modelPath).isFile) { "Imported character file is no longer available." }
@@ -59,10 +61,13 @@ object FilamentMp4Exporter {
         var asset: FilamentAsset? = null
         var scene: com.google.android.filament.Scene? = null
         var view: com.google.android.filament.View? = null
+        var skybox: Skybox? = null
         var cameraEntity = 0
         var lightEntity = 0
         var muxerStarted = false
         var videoTrack = -1
+        var audioTrack = -1
+        var audioSamples: List<AudioSample> = emptyList()
         var outputEos = false
 
         try {
@@ -85,6 +90,11 @@ object FilamentMp4Exporter {
             descriptor = activeDescriptor
             val activeMuxer = MediaMuxer(activeDescriptor.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             muxer = activeMuxer
+            if (audioPath != null) {
+                audioSamples = readAacSamples(audioPath)
+                val audioFormat = readAacFormat(audioPath)
+                audioTrack = activeMuxer.addTrack(audioFormat)
+            }
 
             val activeEngine = Engine.create()
             engine = activeEngine
@@ -101,6 +111,9 @@ object FilamentMp4Exporter {
             camera.lookAt(0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0)
             activeView.camera = camera
             activeView.scene = activeScene
+            val activeSkybox = Skybox.Builder().color(0.055f, 0.065f, 0.09f, 1.0f).build(activeEngine)
+            skybox = activeSkybox
+            activeScene.setSkybox(activeSkybox)
             activeView.viewport = Viewport(0, 0, WIDTH, HEIGHT)
             activeView.renderQuality = activeView.renderQuality.apply { hdrColorBuffer = com.google.android.filament.View.QualityLevel.MEDIUM }
 
@@ -146,6 +159,7 @@ object FilamentMp4Exporter {
             val activeSwapChain = activeEngine.createSwapChain(activeEncoderSurface)
             swapChain = activeSwapChain
             val animator = activeAsset.instance.animator
+            val lightManager = activeEngine.lightManager
             val clipCount = animator.animationCount
             val sceneEndFrames = IntArray(plan.scenes.size)
             var cumulativeSeconds = 0
@@ -201,6 +215,19 @@ object FilamentMp4Exporter {
                     sceneStartFrame = sceneEndFrames[sceneIndex]
                     sceneIndex++
                 }
+                val scenePlan = plan.scenes[sceneIndex]
+                val sceneLocalSeconds = (frame - sceneStartFrame).toFloat() / FPS
+                val sceneProgress = (sceneLocalSeconds / scenePlan.durationSeconds.coerceAtLeast(1)).coerceIn(0f, 1f)
+                applySceneLook(
+                    scenePlan,
+                    sceneProgress,
+                    center,
+                    verticalExtent,
+                    camera,
+                    activeSkybox,
+                    lightManager,
+                    lightEntity
+                )
                 if (clipCount > 0) {
                     val clipIndex = sceneIndex % clipCount
                     val clipDuration = animator.getAnimationDuration(clipIndex).coerceAtLeast(0.001f)
@@ -219,6 +246,14 @@ object FilamentMp4Exporter {
                 }
             }
             drainEncoder(true)
+            if (audioTrack >= 0 && audioSamples.isNotEmpty()) {
+                val audioInfo = MediaCodec.BufferInfo()
+                audioSamples.forEach { sample ->
+                    val buffer = ByteBuffer.wrap(sample.data)
+                    audioInfo.set(0, sample.data.size, sample.presentationTimeUs, sample.flags)
+                    activeMuxer.writeSampleData(audioTrack, buffer, audioInfo)
+                }
+            }
             check(muxerStarted) { "The encoder produced no MP4 video track." }
         } finally {
             try { swapChain?.let { engine?.destroySwapChain(it); engine?.flushAndWait() } } catch (_: Exception) {}
@@ -229,6 +264,7 @@ object FilamentMp4Exporter {
             try { lightEntity.takeIf { it != 0 }?.let { engine?.destroyEntity(it); EntityManager.get().destroy(it) } } catch (_: Exception) {}
             try { cameraEntity.takeIf { it != 0 }?.let { engine?.destroyCameraComponent(it); EntityManager.get().destroy(it) } } catch (_: Exception) {}
             try { view?.let { engine?.destroyView(it) } } catch (_: Exception) {}
+            try { skybox?.let { engine?.destroySkybox(it) } } catch (_: Exception) {}
             try { scene?.let { engine?.destroyScene(it) } } catch (_: Exception) {}
             try { renderer?.let { engine?.destroyRenderer(it) } } catch (_: Exception) {}
             try { engine?.destroy() } catch (_: Exception) {}
@@ -238,6 +274,118 @@ object FilamentMp4Exporter {
             try { muxer?.release() } catch (_: Exception) {}
             try { descriptor?.close() } catch (_: Exception) {}
         }
+    }
+
+    private data class AudioSample(
+        val data: ByteArray,
+        val presentationTimeUs: Long,
+        val flags: Int
+    )
+
+    private fun readAacFormat(path: String): MediaFormat {
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(path)
+            val index = (0 until extractor.trackCount).firstOrNull { track ->
+                extractor.getTrackFormat(track).getString(MediaFormat.KEY_MIME) == MediaFormat.MIMETYPE_AUDIO_AAC
+            } ?: throw IllegalArgumentException("Voiceover must be an AAC .m4a/.aac file.")
+            return extractor.getTrackFormat(index)
+        } finally {
+            extractor.release()
+        }
+    }
+
+    private fun readAacSamples(path: String): List<AudioSample> {
+        val extractor = MediaExtractor()
+        val samples = ArrayList<AudioSample>()
+        var totalBytes = 0L
+        try {
+            extractor.setDataSource(path)
+            val track = (0 until extractor.trackCount).firstOrNull { index ->
+                extractor.getTrackFormat(index).getString(MediaFormat.KEY_MIME) == MediaFormat.MIMETYPE_AUDIO_AAC
+            } ?: throw IllegalArgumentException("Voiceover must be an AAC .m4a/.aac file.")
+            extractor.selectTrack(track)
+            val buffer = ByteBuffer.allocate(256 * 1024)
+            while (true) {
+                buffer.clear()
+                val size = extractor.readSampleData(buffer, 0)
+                if (size < 0) break
+                val timeUs = extractor.sampleTime
+                if (timeUs >= DURATION_SECONDS * 1_000_000L) break
+                require(size <= buffer.capacity()) { "An audio sample is too large to process." }
+                totalBytes += size
+                require(totalBytes <= 20L * 1024L * 1024L) { "Voiceover audio is too large (maximum 20 MB)." }
+                val bytes = ByteArray(size)
+                buffer.position(0)
+                buffer.get(bytes, 0, size)
+                samples.add(AudioSample(bytes, timeUs, extractor.sampleFlags))
+                if (!extractor.advance()) break
+            }
+            require(samples.isNotEmpty()) { "The selected AAC voiceover contains no audio samples." }
+            return samples
+        } finally {
+            extractor.release()
+        }
+    }
+
+    private fun applySceneLook(
+        scene: ScenePlanItem,
+        progress: Float,
+        center: FloatArray,
+        height: Float,
+        camera: Camera,
+        skybox: Skybox,
+        lights: LightManager,
+        lightEntity: Int
+    ) {
+        val environment = scene.environment.lowercase()
+        val lighting = scene.lighting.lowercase()
+        val night = listOf("night", "dark", "रात", "अंधेरा").any(environment::contains) ||
+            listOf("night", "dark", "रात", "अंधेरा").any(lighting::contains)
+        val warm = listOf("sunset", "sunrise", "desert", "warm", "sun", "sunlight", "sunset", "sunrise", "sunset", "sunrise", "sunset", "sunrise", "sunset", "sunrise", "sunset", "sunrise", "सूरज", "धूप", "रेगिस्तान").any(environment::contains) ||
+            listOf("warm", "golden", "sunset", "sunrise", "गर्म", "सुनहरी").any(lighting::contains)
+        val forest = listOf("forest", "jungle", "garden", "wood", "पेड़", "जंगल", "वन", "बगीचा").any(environment::contains)
+        val water = listOf("sea", "ocean", "river", "lake", "beach", "समुद्र", "नदी", "झील", "समुद्र तट").any(environment::contains)
+        when {
+            night -> skybox.setColor(0.012f, 0.018f, 0.055f, 1.0f)
+            forest -> skybox.setColor(0.025f, 0.12f, 0.075f, 1.0f)
+            water -> skybox.setColor(0.025f, 0.12f, 0.22f, 1.0f)
+            warm -> skybox.setColor(0.28f, 0.105f, 0.035f, 1.0f)
+            else -> skybox.setColor(0.16f, 0.20f, 0.28f, 1.0f)
+        }
+        when {
+            night -> {
+                lights.setColor(lightEntity, 0.58f, 0.68f, 1.0f)
+                lights.setIntensity(lightEntity, 38_000.0f)
+            }
+            warm -> {
+                lights.setColor(lightEntity, 1.0f, 0.72f, 0.43f)
+                lights.setIntensity(lightEntity, 115_000.0f)
+            }
+            else -> {
+                lights.setColor(lightEntity, 0.78f, 0.86f, 1.0f)
+                lights.setIntensity(lightEntity, 92_000.0f)
+            }
+        }
+
+        val cameraHint = scene.camera.lowercase()
+        val close = listOf("close", "portrait", "face", "क्लोज", "चेहरा").any(cameraHint::contains)
+        val wide = listOf("wide", "establish", "long", "वाइड", "दूर").any(cameraHint::contains)
+        val low = listOf("low", "worm", "नीचे", "लो एंगल").any(cameraHint::contains)
+        val baseDistance = if (wide) height * 3.1f else if (close) height * 1.75f else height * 2.35f
+        val distance = baseDistance.coerceAtLeast(0.8f)
+        val sway = kotlin.math.sin(progress * Math.PI.toFloat() * 2f) * if (wide) 0.12f else 0.055f
+        val eyeY = center[1] + if (low) -height * 0.12f else height * if (close) 0.62f else 0.48f
+        val targetY = center[1] + height * if (close) 0.68f else 0.48f
+        camera.lookAt(
+            (center[0] + sway).toDouble(),
+            eyeY.toDouble(),
+            (center[2] + distance).toDouble(),
+            center[0].toDouble(),
+            targetY.toDouble(),
+            center[2].toDouble(),
+            0.0, 1.0, 0.0
+        )
     }
 
     private object MediaCodecInfoColorFormat {
