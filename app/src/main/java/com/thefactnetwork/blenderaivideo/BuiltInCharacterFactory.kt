@@ -39,7 +39,7 @@ object BuiltInCharacterFactory {
     fun create(context: Context, index: Int): File {
         val preset = presets[index.coerceIn(presets.indices)]
         val directory = File(context.filesDir, "built_in_characters").apply { mkdirs() }
-        val output = File(directory, "character_${index}.glb")
+        val output = File(directory, "character_${index}_animated.glb")
         if (output.isFile && output.length() > 100) return output
 
         val parts = listOf(
@@ -111,11 +111,68 @@ object BuiltInCharacterFactory {
                     .put("baseColorFactor", JSONArray(color.toList()))
                     .put("metallicFactor",0.0).put("roughnessFactor",0.82)))
         }
+
+        // Embed three small glTF animation clips. The built-in models use rigid-part
+        // pivots, so these clips animate limbs/head without a weighted skin mesh.
+        fun addAnimationAccessor(values: FloatArray, count: Int, type: String, min: FloatArray? = null, max: FloatArray? = null): Int {
+            align4()
+            val offset = binary.position()
+            values.forEach(binary::putFloat)
+            val viewIndex = bufferViews.length()
+            bufferViews.put(JSONObject().put("buffer",0).put("byteOffset",offset)
+                .put("byteLength",binary.position()-offset))
+            val accessor = JSONObject().put("bufferView",viewIndex).put("componentType",5126)
+                .put("count",count).put("type",type)
+            if (min != null) accessor.put("min",JSONArray(min.toList()))
+            if (max != null) accessor.put("max",JSONArray(max.toList()))
+            val index = accessors.length()
+            accessors.put(accessor)
+            return index
+        }
+        val keyTimes = floatArrayOf(0f,0.5f,1f,1.5f,2f)
+        val timeAccessor = addAnimationAccessor(keyTimes,keyTimes.size,"SCALAR",floatArrayOf(0f),floatArrayOf(2f))
+        fun rotationAccessor(amplitude: Float, phase: Float): Int {
+            val values = FloatArray(keyTimes.size*4)
+            keyTimes.forEachIndexed { i, time ->
+                val angle = kotlin.math.sin((time / 2f * (Math.PI * 2.0)).toFloat() + phase) * amplitude
+                val half = angle / 2f
+                values[i*4] = 0f
+                values[i*4+1] = 0f
+                values[i*4+2] = kotlin.math.sin(half)
+                values[i*4+3] = kotlin.math.cos(half)
+            }
+            return addAnimationAccessor(values,keyTimes.size,"VEC4")
+        }
+        fun makeClip(name: String, motions: List<Triple<Int,Float,Float>>): JSONObject {
+            val samplers = JSONArray()
+            val channels = JSONArray()
+            motions.forEach { (nodeIndex, amplitude, phase) ->
+                val samplerIndex = samplers.length()
+                samplers.put(JSONObject().put("input",timeAccessor)
+                    .put("output",rotationAccessor(amplitude,phase)).put("interpolation","LINEAR"))
+                channels.put(JSONObject().put("sampler",samplerIndex)
+                    .put("target",JSONObject().put("node",nodeIndex).put("path","rotation")))
+            }
+            return JSONObject().put("name",name).put("samplers",samplers).put("channels",channels)
+        }
+        val idleClip = makeClip("Idle", listOf(
+            Triple(2,0.025f,0f), Triple(3,0.025f,Math.PI.toFloat()),
+            Triple(1,0.018f,0.5f)
+        ))
+        val walkClip = makeClip("Walk", listOf(
+            Triple(2,0.48f,0f), Triple(3,0.48f,Math.PI.toFloat()),
+            Triple(4,0.58f,Math.PI.toFloat()), Triple(5,0.58f,0f)
+        ))
+        val talkClip = makeClip("Talk", listOf(
+            Triple(1,0.11f,0f), Triple(2,0.22f,0f),
+            Triple(3,0.30f,1.1f)
+        ))
+
         val root = JSONObject()
             .put("asset",JSONObject().put("version","2.0").put("generator","BlenderAiVideo Offline Character Library"))
             .put("scene",0)
             .put("scenes",JSONArray().put(JSONObject().put("nodes",JSONArray((0 until parts.size).toList()))))
-            .put("nodes",nodes).put("meshes",meshes).put("materials",materialJson)
+            .put("nodes",nodes).put("meshes",meshes).put("materials",materialJson)\n            .put("animations",JSONArray().put(idleClip).put(walkClip).put(talkClip))
             .put("buffers",JSONArray().put(JSONObject().put("byteLength",binaryBytes.size)))
             .put("bufferViews",bufferViews).put("accessors",accessors)
 
