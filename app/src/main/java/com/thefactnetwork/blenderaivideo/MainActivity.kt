@@ -30,6 +30,8 @@ class MainActivity : ComponentActivity() {
                 var fileName by remember { mutableStateOf("No script selected") }
                 var modelPath by remember { mutableStateOf<String?>(null) }
                 var modelName by remember { mutableStateOf<String?>(null) }
+                var voiceoverPath by remember { mutableStateOf<String?>(null) }
+                var voiceoverName by remember { mutableStateOf<String?>(null) }
                 var plan by remember { mutableStateOf<ScenePlan?>(null) }
                 var error by remember { mutableStateOf<String?>(null) }
                 var status by remember { mutableStateOf<String?>(null) }
@@ -83,6 +85,26 @@ class MainActivity : ComponentActivity() {
                         error = e.message ?: "Could not import GLB."
                     }
                 }
+                val voiceoverPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+                    if (uri != null) try {
+                        val destination = File(cacheDir, "voiceover_" + System.currentTimeMillis() + ".m4a")
+                        contentResolver.openInputStream(uri)?.use { input ->
+                            destination.outputStream().use { output -> input.copyTo(output) }
+                        } ?: throw IllegalStateException("Could not open the selected voiceover.")
+                        require(destination.length() in 16..(20L * 1024L * 1024L)) {
+                            "AAC voiceover must be between 16 bytes and 20 MB."
+                        }
+                        voiceoverPath = destination.absolutePath
+                        voiceoverName = uri.lastPathSegment ?: "voiceover.m4a"
+                        status = "AAC voiceover selected. It will be included in the MP4."
+                        error = null
+                    } catch (e: Exception) {
+                        voiceoverPath = null
+                        voiceoverName = null
+                        error = e.message ?: "Could not import voiceover audio."
+                    }
+                }
+
                 val exportLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.CreateDocument("application/json")
                 ) { uri: Uri? ->
@@ -119,12 +141,17 @@ class MainActivity : ComponentActivity() {
                                             this@MainActivity,
                                             currentModelPath,
                                             currentPlan,
-                                            uri
+                                            uri,
+                                            audioPath = voiceoverPath
                                         ) { progress ->
                                             runOnUiThread { videoProgress = progress }
                                         }
                                     }
-                                    status = "MP4 video exported successfully (720p, 9:16, 30 fps, silent)."
+                                    status = if (voiceoverPath == null) {
+                                        "MP4 video exported successfully (720p, 9:16, 30 fps, no voiceover)."
+                                    } else {
+                                        "MP4 video with AAC voiceover exported successfully."
+                                    }
                                 } catch (e: Exception) {
                                     error = e.message ?: "MP4 export failed."
                                 } finally {
@@ -166,6 +193,14 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Import 3D Character (.glb)") }
                     Text(modelName ?: "No character model selected", style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(
+                        onClick = { voiceoverPicker.launch(arrayOf("audio/mp4", "audio/aac", "audio/x-aac", "audio/*")) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (voiceoverName == null) "Import Voiceover Audio (AAC / M4A)" else "Change Voiceover Audio") }
+                    Text(
+                        voiceoverName ?: "Optional: add an AAC/M4A voiceover track (up to 30 seconds).",
+                        style = MaterialTheme.typography.bodySmall
+                    )
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("Live 3D Preview", style = MaterialTheme.typography.titleMedium)
@@ -324,7 +359,7 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         Text(
-                            "Exports a silent 30-second MP4 using the imported GLB, its embedded animation clips, Filament and Android hardware encoding. Scene-specific backgrounds, camera moves and voiceover audio are not included in this first export version.",
+                            "Exports a 30-second 720p vertical MP4 with scene-timed animation, environment color, lighting and camera motion. Optional AAC/M4A voiceover is muxed into the video. Backgrounds are color-based, not full 3D environment assets; no automatic speech generation is included.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.secondary
                         )
