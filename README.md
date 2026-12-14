@@ -1,48 +1,53 @@
 # BlenderAiVideo
 
-Native Android app for preparing 30-second vertical 9:16 3D story videos on-device.
+Native Android Kotlin app for preparing 30-second vertical 3D story videos, with offline planning/preview and an optional online Blender render worker.
 
-## Implemented
+## Android app
 
-- Native Kotlin + Jetpack Compose interface.
+- Native Kotlin + Jetpack Compose UI.
 - Paste a story or import a plain-text story file.
 - Offline rule-based Hindi/English scene planning with a 30-second duration budget.
 - Scene cards include environment, character category, action, camera, lighting and story text.
 - Export the generated scene plan as JSON.
-- Ten built-in offline stylized low-poly characters generated on-device; no character download or import is required. Each includes embedded Idle, Walk and Talk clips.
-- Optional import of a custom binary GLB character model from Android's document picker (up to 100 MB).
-- Google Filament preview with touch orbit, pinch zoom and embedded glTF animation clip selection.
-- Timed scene timeline preview; each scene selects an available embedded animation clip.
-- Native Filament rendering to a MediaCodec input Surface and H.264 MP4 muxing.
-- Export target: 720 × 1280 (9:16), 30 fps, 30 seconds.
-- Scene-aware solid-color skybox, light color/intensity changes and subtle camera motion based on each scene's text hints.
-- Optional AAC/M4A voiceover import and audio-track muxing (up to 30 seconds, 20 MB).
-- MP4 destination selected through Android's Storage Access Framework.
-- GitHub Actions builds a debug APK and uploads it as a 14-day artifact.
-- No network or AI service is required for scene planning, GLB preview or video rendering.
+- Ten built-in offline stylized low-poly characters generated on-device; each includes simple Idle, Walk and Talk clips.
+- Optional custom binary GLB import and Google Filament preview.
+- Timed scene timeline preview.
+- On-device Filament/MediaCodec H.264 MP4 export at 720 × 1280, 30 fps, 30 seconds.
+- Optional AAC/M4A voiceover muxing.
+- Offline scene planning and preview do not require an internet connection.
 
-## Current rendering limitations
+## Hybrid online Blender rendering
 
-- Environment matching currently changes a solid-color skybox; it does not create full 3D environment geometry or import environment assets automatically.
-- Camera movement is a simple deterministic sway/framing variation based on camera keywords, not a cinematic path editor.
-- Lighting uses a small set of keyword-based presets.
-- Voiceover is an imported AAC/M4A file. The app does not synthesize dialogue from scene text, generate music, or mix multiple audio tracks.
-- Built-in characters have simple rigid-part animation clips (Idle, Walk and Talk), including a basic animated mouth during Talk; they do not use a deforming humanoid skin/skeleton or advanced facial expressions. Custom rigged GLB models can provide more natural full-body and facial animation.
-- One selected character is rendered throughout the video; scene-specific character/object asset switching is not implemented.
-- Offline scene planning is keyword/rule based and does not have cloud-LLM narrative understanding.
+The Android app now has a **Hybrid Online Blender Render** panel. Enter your deployed render server HTTPS URL and optional API key, generate scenes offline, then tap **Render with Online Blender**. The app submits the scene plan, polls the render job and downloads the final MP4 into Android's selected save location.
 
-Built-in animation is intentionally simple; use a custom rigged GLB for natural skin deformation and advanced facial animation. An AAC/M4A voiceover should be no longer than 30 seconds for best results.
+The server implementation is in [backend/](backend/README.md):
 
-## Verification
+- FastAPI job API with optional `X-API-Key` protection.
+- Docker image with Blender and FFmpeg.
+- Blender background rendering (no desktop UI).
+- Fixed 720 × 1280, 30 fps, 30-second H.264 MP4 output.
+- Procedurally selects a stylized human/animal character, scene-specific environment geometry, story props, basic action motion, camera framing and lighting from each scene's keywords.
+- One render at a time, with persistent job files under `/data/jobs`.
 
-- GitHub Actions `:app:assembleDebug` has passed for the previous MP4 exporter and APK artifact workflow.
-- Scene-look and AAC voiceover changes are being compiled by the current GitHub Actions run; do not consider them verified until that run passes.
-- The renderer and audio muxing still require physical Android device testing for codec compatibility, playback, performance, memory and thermal behavior.
+### Current asset-generation scope
 
-## Build
+The first online renderer creates its own stylized assets from Blender primitives. It does **not yet** download third-party rigged character packs, photorealistic CC0 models, mocap libraries or licensed environment packs. Character animation is basic procedural motion, not high-quality mocap or a deforming production humanoid rig. This keeps the initial render service self-contained; a separately reviewed/licensed asset catalog can be added in a later phase.
+
+### Deploy the render server
+
+See [backend/README.md](backend/README.md). The server must run on a machine with Blender installed. Put public deployments behind HTTPS, configure a long random `BLENDER_API_KEY`, and use persistent storage for `/data/jobs`. No shared public render server is bundled or hosted by this repository.
+
+## Build and verification
+
+- Android debug APK is built by GitHub Actions.
+- Backend Python source is syntax-checked by GitHub Actions.
+- Cloud rendering requires deploying the backend and testing with a real Blender installation; Android compilation alone does not verify a remote render.
+- Physical Android device testing is still required for Filament, MediaCodec, network stability, storage permissions, memory and thermal behavior.
+
+## Android build
+
+Open in Android Studio with JDK 17 and Android SDK 35, or run:
 
 ```bash
 gradle --no-daemon :app:assembleDebug
 ```
-
-For local development, open the project in Android Studio with JDK 17 and Android SDK 35.
