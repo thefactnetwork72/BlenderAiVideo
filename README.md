@@ -16,6 +16,10 @@ Native Android Kotlin app for preparing 30-second vertical 3D story videos, with
 - Optional AAC/M4A voiceover muxing.
 - Offline scene planning and preview do not require an internet connection.
 
+## Oracle Cloud Always Free Blender rendering
+
+The recommended public-cloud path is an Oracle Cloud Infrastructure (OCI) Ampere A1 Always Free VM. Current Always Free limits are 1,500 OCPU-hours and 9,000 GB-hours per month (equivalent to up to 2 OCPUs and 12 GB RAM continuously). It is CPU-only; render speed will be much slower than a GPU cloud. Oracle may have temporary capacity shortages, and idle free VMs can be reclaimed. No paid upgrade is required for resources provisioned within the Always Free limits. Follow [backend/ORACLE_FREE_TIER.md](backend/ORACLE_FREE_TIER.md) for setup, firewall, HTTPS and deployment.
+
 ## Hybrid online Blender rendering
 
 The Android app now has a **Hybrid Online Blender Render** panel. Enter your deployed render server HTTPS URL and optional API key, generate scenes offline, then tap **Render with Online Blender**. The app submits the scene plan, polls the render job and downloads the final MP4 into Android's selected save location.
