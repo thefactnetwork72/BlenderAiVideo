@@ -17,3 +17,5 @@ jobs:
           python-version: '3.11'
       - name: Compile backend Python sources
         run: python -m compileall -q backend
+      - name: Validate Oracle deployment script
+        run: bash -n backend/deploy_oracle.sh
