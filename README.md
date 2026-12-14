@@ -12,27 +12,30 @@ Native Android app for preparing 30-second vertical 9:16 3D story videos on-devi
 - Import a binary GLB character model from Android's document picker (up to 100 MB).
 - Google Filament preview with touch orbit, pinch zoom and embedded glTF animation clip selection.
 - Timed scene timeline preview; each scene selects an available embedded animation clip.
-- Native MP4 export pipeline: Filament renders to a MediaCodec input Surface and MediaMuxer writes an H.264 MP4.
+- Native Filament rendering to a MediaCodec input Surface and H.264 MP4 muxing.
 - Export target: 720 × 1280 (9:16), 30 fps, 30 seconds.
+- Scene-aware solid-color skybox, light color/intensity changes and subtle camera motion based on each scene's text hints.
+- Optional AAC/M4A voiceover import and audio-track muxing (up to 30 seconds, 20 MB).
 - MP4 destination selected through Android's Storage Access Framework.
+- GitHub Actions builds a debug APK and uploads it as a 14-day artifact.
 - No network or AI service is required for scene planning, GLB preview or video rendering.
 
-## Current MP4 export scope
+## Current rendering limitations
 
-The first MP4 exporter renders the imported GLB character and cycles its embedded animation clips according to scene durations. It currently exports a **silent** video.
+- Environment matching currently changes a solid-color skybox; it does not create full 3D environment geometry or import environment assets automatically.
+- Camera movement is a simple deterministic sway/framing variation based on camera keywords, not a cinematic path editor.
+- Lighting uses a small set of keyword-based presets.
+- Voiceover is an imported AAC/M4A file. The app does not synthesize dialogue from scene text, generate music, or mix multiple audio tracks.
+- One imported GLB character is rendered throughout the video; scene-specific character/object asset switching is not implemented.
+- Offline scene planning is keyword/rule based and does not have cloud-LLM narrative understanding.
 
-Not included in this first export version:
-- Scene-specific environment/background assets.
-- Camera choreography and per-scene lighting changes.
-- Voiceover, dialogue audio or music.
-- Multiple characters and scene-specific object assets.
-
-The offline scene planner is keyword/rule based; it does not have the narrative understanding of a cloud LLM. A rigged GLB with embedded animation clips is recommended for animated character output.
+A rigged GLB with embedded animation clips is recommended for character animation. An AAC/M4A voiceover should be no longer than 30 seconds for best results.
 
 ## Verification
 
-- GitHub Actions `:app:assembleDebug` has passed for the native MP4 export integration.
-- The renderer has not yet been exercised on a physical Android device. Actual codec support, GPU rendering, output playback, performance, memory use and thermal behavior still require device testing.
+- GitHub Actions `:app:assembleDebug` has passed for the previous MP4 exporter and APK artifact workflow.
+- Scene-look and AAC voiceover changes are being compiled by the current GitHub Actions run; do not consider them verified until that run passes.
+- The renderer and audio muxing still require physical Android device testing for codec compatibility, playback, performance, memory and thermal behavior.
 
 ## Build
 
