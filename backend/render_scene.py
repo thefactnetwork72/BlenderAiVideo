@@ -19,6 +19,9 @@ scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in bpy.types.
 scene.render.resolution_x = 720
 scene.render.resolution_y = 1280
 scene.render.resolution_percentage = 100
+# Oracle Always Free A1 has two vCPUs; cap Blender threads to avoid oversubscription.
+scene.render.threads_mode = "FIXED"
+scene.render.threads = 2
 scene.render.fps = 30
 scene.frame_start = 1
 scene.frame_end = 900
@@ -213,7 +216,7 @@ for index, item in enumerate(scenes):
         group.extend([cylinder("Lantern body", (0.9, -0.15, 1.0), 0.14, 0.35, gold),
                       sphere("Lantern glow", (0.9, -0.15, 1.0), (0.09, 0.09, 0.16), gold)])
     if any(w in story for w in ("car", "vehicle", "गाड़ी", "कार")):
-        group.append(cube("Story car body", (1.4, 0.2, 0.55), (1.6, 0.65, 0.45), outfit, 0.12))
+        group.append(cube("Story car body", (1.4, 0.2, 0.55), (1.6, 0.65, 0.45), gold, 0.12))
         for x in (0.9, 1.9):
             group.append(cylinder("Car wheel", (x, -0.16, 0.25), 0.22, 0.12, dark, (math.pi / 2, 0, 0)))
     if any(w in story for w in ("book", "किताब", "पुस्तक")):
@@ -222,7 +225,7 @@ for index, item in enumerate(scenes):
         group.append(cube("Story sword", (0.85, -0.1, 1.2), (0.08, 0.08, 1.0), stone))
     if any(w in story for w in ("umbrella", "छाता", "rain", "बारिश")):
         group.append(cylinder("Umbrella handle", (0.75, -0.1, 1.1), 0.035, 1.2, wood))
-        group.append(sphere("Umbrella canopy", (0.75, -0.1, 1.72), (0.55, 0.12, 0.18), outfit))
+        group.append(sphere("Umbrella canopy", (0.75, -0.1, 1.72), (0.55, 0.12, 0.18), gold))
     for obj in group:
         visibility(obj, start, end)
 
