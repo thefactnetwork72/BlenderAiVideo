@@ -35,7 +35,7 @@ object BuiltInCharacterFactory {
     fun create(context: Context, index: Int): File {
         val preset = presets[index.coerceIn(presets.indices)]
         val directory = File(context.filesDir, "built_in_characters").apply { mkdirs() }
-        val output = File(directory, "character_${index}_animated.glb")
+        val output = File(directory, "character_${index}_animated_v2.glb")
         if (output.isFile && output.length() > 100) return output
 
         val parts = listOf(
