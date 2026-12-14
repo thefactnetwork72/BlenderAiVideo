@@ -46,7 +46,10 @@ object BuiltInCharacterFactory {
             Part(floatArrayOf(-0.17f, -0.18f, 0f), floatArrayOf(0.23f, 0.82f, 0.25f), 3, floatArrayOf(-0.17f, 0.20f, 0f)),
             Part(floatArrayOf(0.17f, -0.18f, 0f), floatArrayOf(0.23f, 0.82f, 0.25f), 3, floatArrayOf(0.17f, 0.20f, 0f)),
             Part(floatArrayOf(0f, 1.48f, -0.015f), floatArrayOf(0.43f, 0.16f, 0.39f), 2),
-            Part(floatArrayOf(0f, -0.64f, 0.09f), floatArrayOf(0.58f, 0.18f, 0.38f), 3)
+            Part(floatArrayOf(0f, -0.64f, 0.09f), floatArrayOf(0.58f, 0.18f, 0.38f), 3),
+            Part(floatArrayOf(-0.09f, 1.29f, 0.187f), floatArrayOf(0.055f, 0.045f, 0.025f), 2), // left eye
+            Part(floatArrayOf(0.09f, 1.29f, 0.187f), floatArrayOf(0.055f, 0.045f, 0.025f), 2), // right eye
+            Part(floatArrayOf(0f, 1.17f, 0.187f), floatArrayOf(0.105f, 0.025f, 0.025f), 2) // mouth
         )
         val materials = listOf(preset.skin, preset.outfit, preset.hair, preset.trousers)
         val binary = ByteBuffer.allocate(8192).order(ByteOrder.LITTLE_ENDIAN)
@@ -162,6 +165,21 @@ object BuiltInCharacterFactory {
             Triple(1,0.11f,0f), Triple(2,0.22f,0f),
             Triple(3,0.30f,1.1f)
         ))
+        // The small mouth mesh opens/closes while the Talk clip plays.
+        val mouthScale = FloatArray(keyTimes.size * 3)
+        keyTimes.forEachIndexed { i, time ->
+            val open = (kotlin.math.sin((time * Math.PI * 2.0).toFloat()) + 1f) / 2f
+            mouthScale[i*3] = 1f
+            mouthScale[i*3+1] = 1f + open * 2.8f
+            mouthScale[i*3+2] = 1f
+        }
+        val mouthScaleAccessor = addAnimationAccessor(mouthScale,keyTimes.size,"VEC3")
+        val talkSamplers = talkClip.getJSONArray("samplers")
+        val mouthSamplerIndex = talkSamplers.length()
+        talkSamplers.put(JSONObject().put("input",timeAccessor)
+            .put("output",mouthScaleAccessor).put("interpolation","LINEAR"))
+        talkClip.getJSONArray("channels").put(JSONObject().put("sampler",mouthSamplerIndex)
+            .put("target",JSONObject().put("node",10).put("path","scale")))
 
         align4()
         val binaryBytes = ByteArray(binary.position()).also { binary.position(0); binary.get(it) }
