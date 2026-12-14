@@ -9,7 +9,7 @@ Native Android app for preparing 30-second vertical 9:16 3D story videos on-devi
 - Offline rule-based Hindi/English scene planning with a 30-second duration budget.
 - Scene cards include environment, character category, action, camera, lighting and story text.
 - Export the generated scene plan as JSON.
-- Ten built-in offline stylized low-poly characters generated on-device; no character download or import is required.
+- Ten built-in offline stylized low-poly characters generated on-device; no character download or import is required. Each includes embedded Idle, Walk and Talk clips.
 - Optional import of a custom binary GLB character model from Android's document picker (up to 100 MB).
 - Google Filament preview with touch orbit, pinch zoom and embedded glTF animation clip selection.
 - Timed scene timeline preview; each scene selects an available embedded animation clip.
@@ -27,11 +27,11 @@ Native Android app for preparing 30-second vertical 9:16 3D story videos on-devi
 - Camera movement is a simple deterministic sway/framing variation based on camera keywords, not a cinematic path editor.
 - Lighting uses a small set of keyword-based presets.
 - Voiceover is an imported AAC/M4A file. The app does not synthesize dialogue from scene text, generate music, or mix multiple audio tracks.
-- Built-in characters are static low-poly meshes without a skeleton or animation clips; custom rigged GLB models can provide embedded animation.
+- Built-in characters have simple rigid-part animation clips (Idle, Walk and Talk), not a deforming humanoid skin/skeleton. Custom rigged GLB models can provide more natural full-body animation.
 - One selected character is rendered throughout the video; scene-specific character/object asset switching is not implemented.
 - Offline scene planning is keyword/rule based and does not have cloud-LLM narrative understanding.
 
-A rigged GLB with embedded animation clips is recommended for character animation. An AAC/M4A voiceover should be no longer than 30 seconds for best results.
+Built-in animation is intentionally simple; use a custom rigged GLB for natural skin deformation and advanced facial animation. An AAC/M4A voiceover should be no longer than 30 seconds for best results.
 
 ## Verification
 
