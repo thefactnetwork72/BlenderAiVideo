@@ -1,0 +1,34 @@
+services:
+  render-api:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      BLENDER_BIN: /usr/bin/blender
+      JOBS_DIR: /data/jobs
+      RENDER_TIMEOUT_SECONDS: "21600"
+    volumes:
+      - render_jobs:/data/jobs
+    expose:
+      - "8080"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - render-api
+    environment:
+      RENDER_DOMAIN: ${RENDER_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  render_jobs:
+  caddy_data:
+  caddy_config:
