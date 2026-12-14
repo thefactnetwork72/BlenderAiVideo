@@ -169,7 +169,8 @@ object BuiltInCharacterFactory {
             .put("asset",JSONObject().put("version","2.0").put("generator","BlenderAiVideo Offline Character Library"))
             .put("scene",0)
             .put("scenes",JSONArray().put(JSONObject().put("nodes",JSONArray((0 until parts.size).toList()))))
-            .put("nodes",nodes).put("meshes",meshes).put("materials",materialJson)\n            .put("animations",JSONArray().put(idleClip).put(walkClip).put(talkClip))
+            .put("nodes",nodes).put("meshes",meshes).put("materials",materialJson)
+            .put("animations",JSONArray().put(idleClip).put(walkClip).put(talkClip))
             .put("buffers",JSONArray().put(JSONObject().put("byteLength",binaryBytes.size)))
             .put("bufferViews",bufferViews).put("accessors",accessors)
 
