@@ -36,7 +36,15 @@ class FilamentModelSurfaceView(context: Context) : SurfaceView(context) {
                     animator.updateBoneMatrices()
                 }
             }
-            viewer.render(frameTimeNanos)
+            // A SurfaceView can be attached before Android has created its native surface.
+            // Never ask Filament to render against an unavailable swap chain.
+            if (holder.surface.isValid) {
+                try {
+                    viewer.render(frameTimeNanos)
+                } catch (error: Exception) {
+                    android.util.Log.e("FilamentPreview", "Preview frame failed", error)
+                }
+            }
             Choreographer.getInstance().postFrameCallback(this)
         }
     }
